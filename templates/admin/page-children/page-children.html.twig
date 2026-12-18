@@ -1,0 +1,11 @@
+{#
+ # This file is part of the Austral Website Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Column of the number of sub pages of a page (PageAdmin). Variables: item (the page).
+ #}
+{%- trans_default_domain 'austral' -%}
+{%- if item.children|length > 0 %}
+  <span>{{ 'fields.page.children.entitled'|trans({nbPages: item.children|length}) }}</span>
+{%- endif %}

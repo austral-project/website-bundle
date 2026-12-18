@@ -6,13 +6,141 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+Complete rewrite of the bundle for Austral 4: every class of 3.1 is removed or replaced, without compatibility layer.
+domain-bundle and seo-bundle are required; the sitemap, robots.txt, the redirections, the SEO and the protection of the
+pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
+
 ### Added
+
+- `Request\WebsiteRequestProcessor`: the request of the website is prepared outside of the event subscriber, on the
+  main request only, before `kernel.controller`: redirection of the domain (`DomainRedirectResolver` of domain-bundle),
+  URL of the path (`UrlResolver` of seo-bundle), redirections of seo-bundle (destination checked again, 410 shown by
+  the error page `error-410`), `onePage`, statuses, object of the URL with its translation
+  (`UrlResolver::resolveObject()`), `UrlResolver::REQUEST_ATTRIBUTE` set for the protection and the SEO, handler,
+  template, then the method of the handler. The handler is not executed for a protected URL that the visitor does not
+  open.
+- Routes of the application with `_austral_page: true`: the page of their `slug` is resolved (`/{slug}/step`), and
+  `_handler_method` gives the method of the handler.
+- Configuration `austral_website.handler` (service id of the default handler, public alias `austral.website.handler`)
+  and `austral_website.draft_role` (default `ROLE_ADMIN_ACCESS`).
+- Several handlers: every service implementing `WebsiteHandlerInterface` is tagged `austral_website.handler` and
+  `kernel.reset` (autoconfiguration), and is chosen by the route default `_handler` (attribute `alias` of the tag or
+  service id) through `Handler\HandlerLocator`. `$environment` is given to the autowired handlers.
+- `WebsiteHandler::getStatusAccepted()`, `isGranted()`, `getConfigVariable()` and `reset()`.
+- Error pages (`Error\ErrorPageRenderer`, `Listener\ErrorPageListener`): the page `error-<status code>`, else `error`,
+  of the domain or of all the domains, with a published URL that is not protected; the fallback page
+  `@AustralWebsite/error/error.html.twig` (standalone, inline CSS with the CSP nonce, English and French,
+  overridable) for a 500 without page and any error page that cannot be rendered; the response is private and
+  `noindex`; the exception is logged on the channel `austral_website` (`error` for a 4xx, `critical` for a 5xx or a
+  non-HTTP exception); the security exceptions, also wrapped, are left to the firewall.
+- `Config\ConfigType` (enum of the types of the variables), `Config\ConfigVariableReplacer` (final pass on the HTML of
+  the pages) and the variable `%domain.name%`.
+- `Listener\TreePageParentListener`: the parent of an object of the application given to seo-bundle
+  (`TreePageParentEvent`) from the pages listing its class in `entityExtends`; `Page\PageParentResolver` gives the
+  `pageParent` of the object shown.
+- `Listener\PageDuplicateListener`: the copy of a page into another domain gets the homepage of this domain as
+  parent, and its key stays unique in its domain (`-2`, `-3`...).
+- Bridge with admin-bundle 4 (`src/Bridge/Admin/`, loaded only when admin-bundle is enabled): modules `page` and
+  `config/config` with the FormMapper of form-bundle, button "Create a page" of the dashboard
+  (`Bridge\Admin\Listener\DashboardListener`), choice of the template of the objects using `EntityTemplateTrait`
+  (`TemplateFormListener`), variables of the website in the `WysiwygField` that accept them
+  (`WysiwygVariablesListener`).
+- Repositories: `PageRepository::retrieveHomepage()`, `selectKeynamesLike()`, `selectByKeynames()`;
+  `ConfigRepository::selectAllWithValues()`, `selectVariablesDefinition()`.
+- Translations of the bundle (English and French), template `@AustralWebsite/page/page.html.twig` (empty default
+  template).
+- Tests of the bundle.
 
 ### Changed
 
+- Admin: `isHomepage` of a page and `withDomain` of a configuration are `SwitcherField`s of form-bundle instead of `ChoiceField`s with `direction` `vertical` (removed from form-bundle): same choices, colors and rendering
+- Admin module `config/config`: CSV export only (XLSX needs `phpoffice/phpspreadsheet`, which the application does not require).
+- A redirection without destination (refused by seo-bundle when written) is a 404, never a redirection to the homepage.
+- **BREAKING** Requires PHP 8.4, Symfony 7.4, Doctrine ORM 3, and the Austral bundles content-block, contracts,
+  domain, entity, entity-file, entity-translate, http, seo and tools 4.x.
+- **BREAKING** Every PHP file is in strict mode (`declare(strict_types=1)`).
+- **BREAKING** Modern structure of the bundle: `src/`, `config/`, `templates/`, `translations/`. The routes are in
+  `@AustralWebsiteBundle/config/routes.yaml`. The XML namespace of the configuration is
+  `https://austral.dev/schema/dic/austral_website`.
+- **BREAKING** Services are defined explicitly (no autowiring, no autoconfiguration). The service ids are the class
+  names and are private; the public aliases are `austral.website.config`, `austral.website.config_variable`,
+  `austral.website.template`, `austral.website.handler`, `austral.entity_manager.page` and
+  `austral.entity_manager.config`.
+- **BREAKING** The routes `austral_website_homepage` and `austral_website_page` call the controller of the bundle
+  (`WebsiteController::homepage()` and `page()`), no longer `App\Controller\MainController` (`pageBySlug()`).
+- **BREAKING** The handler of the application is set in `austral_website.handler` (no longer the service
+  `App\Handler\WebsiteHandler` declared by the bundle); `WebsiteHandler` is not abstract (`init()` is optional); its
+  dependencies come by its constructor (no container, no setters); its methods return `void` or `static`.
+  `Handler\Interfaces\WebsiteHandlerInterface` is moved to `Handler\WebsiteHandlerInterface`.
+- **BREAKING** Draft pages are shown only to the users with the role `austral_website.draft_role` (any fully
+  authenticated user in 3.1), with `Cache-Control: private` and `X-Robots-Tag: noindex`; the statuses come from
+  `getStatusAccepted()` of the handler.
+- **BREAKING** `executeResponse()` of the handler is not called when the method of the handler was not executed (a
+  protected URL that the visitor does not open); the response of a protected URL stays private.
+- **BREAKING** `WebsitePageParentInterface` extends `TreePageInterface` of seo-bundle and requires
+  `checkTreePageParent(PageInterface $page): bool`.
+- **BREAKING** `Services\ConfigVariable` is moved to `Config\ConfigVariable`: variables computed at their first use
+  (never when the service is created), language and domain read from the URL context, `getReplacements()`; a variable
+  is `key`, `label`, `type`, `value`, `object`. `addTextVariable()` escapes the text.
+- **BREAKING** The variables of the website are replaced by one pass on the HTML of the pages of the website, only when
+  the content has `%`: `%key%`, `%key_nl2br%`, `%key_span%`, `%dateNow.year|month|day%`. The texts of the variables
+  are no longer escaped when they are read (they are cleaned when they are written); the name of the domain and the
+  added texts are escaped. The internal link of a variable is resolved by `LinkResolverInterface`.
+- **BREAKING** `Page`, `PageTranslate`, `Config`, `ConfigTranslate` and `ConfigValueByDomain` are mapped superclasses
+  with PHP attributes; the entities of the application come from the Flex recipe and give the class of their
+  translations (`getTranslateClassname()`). The domain trait is the one of domain-bundle.
+- **BREAKING** `Page::getTreePageParent(?string $domainId = null)` returns the parent of the page.
+- **BREAKING** Repositories: `retreiveByKeyname()` is renamed `retrieveByKeyname()`.
+- **BREAKING** The admin bridge is written for admin-bundle 4: the modules are added by `prepend()`; the parameters
+  `austral.admin.class.*` and `austral.admin.modules.website_bundle.*` are not kept.
+- The pages without domain (`domain_id` `NULL`, saved by 3.1) belong to the master domain.
+- The services that keep a state are reset between two requests (`kernel.reset`).
+
 ### Fixed
 
+- No query and no change of an entity when an object is read: the `postLoad` that looked for the parent page of every
+  object loaded is removed.
+- The variables cost no query on a page without `%`, and one query otherwise.
+- The copy of a page into another domain looks for its parent in this domain (the domain `master` was written in the
+  code).
+- The destination of a redirection of seo-bundle is checked before it is sent (open redirection).
+- An error page is never indexed nor kept by a shared cache; a failure of its rendering is logged.
+
 ### Removed
+
+- **BREAKING** `Tracking`, `TrackingTranslate`, their interfaces, repositories, entity manager
+  (`austral.entity_manager.tracking`), admin (module `config/tracking`) and skeletons. The tables
+  `austral_website_tracking` and `austral_website_tracking_translate` are left to the project (see UPGRADE-4.0).
+- **BREAKING** The route `austral_website_translation_json` (`/translation.js`) and `translationJson()`.
+- **BREAKING** The routes `austral_website_sitemap`, `front_robots` and `austral_website_guideline`, the handler
+  methods `sitemap()`, `robotsParameters()`, `seoParameters()`, `socialParameters()` and `guideline()`, and the
+  template parameters `urls`, `robots`, `seo` and `social` (seo-bundle and content-block-bundle).
+- **BREAKING** The helpers of the handler `australGenerateUrl()`, `downloadFileLinkGenerator()`,
+  `uploadsFileLinkGenerator()`, `initHandler()`, `setConfigVariable()`, `setContainer()` and the
+  `setDomainsManagement()` of http-bundle 3.1.
+- **BREAKING** Mercure in the handler (`setMercure()`, `initMercure()`, template parameter `mercure`).
+- **BREAKING** The libraries of the handler (`getLibraries()`, `setLibraries()`, template parameter `libraries`) and
+  the dispatch of the events of the components of content-block-bundle.
+- **BREAKING** `Entity\Traits\EntitySocialNetworkTrait`, `EntitySocialNetworkTranslateMasterTrait`, the cropper
+  `social` and the upload rule `social_image`.
+- **BREAKING** `Page::$childrenEntities`, `getChildrenEntities()`, `setChildrenEntities()`, `addChildEntities()`,
+  `retreiveHomepagePage()`, `getRefUrlLastEnabled()` and `addTreePageParent()`.
+- **BREAKING** The configuration `protocol`, `compression_gzip`, `form.socialNetworkEnabled`, `languages` and the
+  default templates `sitemap`, `guideline`, `guidelineElements` and `robots`.
+- **BREAKING** `Services\ConfigReplaceDom` (`austral.website.config_replace_dom`): the tags `[[...]]`, the attributes
+  `data-tag-value` and the placeholders `#INTERNAL_LINK_...#` of the whole HTML are no longer replaced;
+  `ConfigVariable::setLanguage()`, `selectVariableForPopup()` and `selectVariableForReplace()`.
+- **BREAKING** `Event\WebsiteRedirectEvent` (`austral.event.request.redirection`),
+  `EventSubscriber\WebsiteRedirectSubscriber`, `HttpWebsiteEventSubscriber` (replaced by
+  `WebsiteHttpEventSubscriber`), `ConfigVariableFunctionEventSubscriber`.
+- **BREAKING** `Listener\DoctrineListener`, `EntityManagerListener`, `FormListener`, `DashboardListener` of 3.1 and
+  `Form\Type\ValueByDomainFormType`.
+- **BREAKING** `PageEntityManager::retreiveByKeyname()`, `createObjectPage()`, `retreiveByEntityExtends()`,
+  `ConfigEntityManager::retreiveByKeyname()`, `selectAllByIndexKeyname()`, `selectArrayResultAll()`;
+  `PageRepository::retreiveById()`, `retreiveByEntityExtends()`, `queryBuilderExtends()`,
+  `ConfigRepository::selectAllByIndexKeyname()`, `selectArrayResultAll()`, `queryBuilderExtends()`.
+- **BREAKING** The templates of 3.1 (`Resources/views/`) and the skeletons (`Skeleton/`, `Resources/config/squelette/`):
+  the entities and the configuration of the application come from the Flex recipe.
 
 ## [3.1.1] - 2022-12-16
 

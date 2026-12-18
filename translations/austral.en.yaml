@@ -1,0 +1,87 @@
+pages:
+  names:
+    pagesManage:
+      singular:                                 Page
+      plural:                                   Pages
+    config:
+      singular:                                 Config
+      plural:                                   Config
+    configConfig:
+      singular:                                 Config
+      plural:                                   Config
+
+  list:
+    page:
+      homepage:                                 Homepage
+
+dashboard:
+  actions:
+    createPage:
+      entitled:                                 Create a page
+
+fieldset:
+  contentBlock:                                 Content
+  content:                                      Value
+  content_by_domain:                            "Value: %domainName%"
+
+fields:
+  pageName:
+    entitled:                                   Name of the page
+  refH1:
+    entitled:                                   H1 title
+    placeholder:                                The name of the page by default
+  australPictoClass:
+    entitled:                                   Picto Austral
+  children:
+    entitled:                                   Sub pages
+  parent:
+    entitled:                                   Parent
+  summary:
+    entitled:                                   Summary
+  isHomepage:
+    entitled:                                   Is home page
+  contentText:
+    entitled:                                   Text content
+  contentBoolean:
+    entitled:                                   Boolean value
+  internalLink:
+    entitled:                                   Internal link
+    information:                                "Key of the linked object (<class>:<id>, given in the developer configuration of its form) or ROUTE_<route>"
+  homepage:
+    entitled:                                   Homepage
+  entityExtends:
+    entitled:                                   Entity Extends
+    information:                                "Classes of the objects listed by the page, separated by \",\": the page is the parent of their URL"
+  template:
+    entitled:                                   Template
+  withDomain:
+    entitled:                                   Value for domains
+  functionName:
+    entitled:                                   Function
+  functionNameKey:
+    entitled:                                   Event giving the value
+
+choices:
+  config:
+    type:
+      all:                                      All
+      text:                                     Text
+      internal-link:                            Internal link
+      image:                                    Picture
+      image-text:                               Picture & Text
+      file:                                     File
+      file-text:                                File & Text
+      checkbox:                                 Checkbox
+      function-name:                            Function
+
+  templates:
+    default:                                    Default
+
+errors:
+  not_null:                                     This value is required.
+  page_parent_cycle:                            A page cannot be under itself or under one of its sub-pages.
+
+error:
+  fallback:
+    title:                                      An error occurred
+    message:                                    "The page cannot be displayed (%code% %text%). Please try again later."

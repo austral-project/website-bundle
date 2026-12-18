@@ -1,0 +1,15 @@
+# Rule of the uploads of the images of the pages (PageTranslate::$image), merged with the rules of the application by
+# entity-file-bundle (EntityFileCompiler): the application changes it in austral_entity_file.uploads.page_image.
+parameters:
+
+  austral_entity_file.uploads.website_bundle:
+    page_image:
+      size:
+        max: "10M"
+      mimeTypes:
+        - 'image/jpg'
+        - 'image/jpeg'
+        - 'image/png'
+        - 'image/gif'
+        - 'image/svg'
+        - 'image/svg+xml'

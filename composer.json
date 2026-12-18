@@ -1,44 +1,114 @@
 {
-    "name": "austral/website-bundle",
-    "type": "symfony-bundle",
-    "description": "Austral website generate",
-    "keywords": [
-        "Austral",
-        "Website"
-    ],
-    "license": "MIT",
-    "homepage": "https://austral.dev",
-    "authors": [
-        {
-            "name": "Matthieu Beurel",
-            "email": "matthieu@austral.dev",
-            "role": "Developer"
-        }
-    ],
-    "require": {
-        "php": ">=8.4 <9.0",
-        "austral/contracts": "^4.0",
-        "austral/tools-bundle": "^4.0",
-        "austral/http-bundle": "^4.0",
-        "austral/seo-bundle": "^4.0",
-        "austral/entity-translate-bundle": "^4.0",
-        "austral/content-block-bundle": "^4.0",
-        "austral/entity-file-bundle": "^4.0",
-        "symfony/config": "^7.4"
+  "name": "austral/website-bundle",
+  "type": "symfony-bundle",
+  "description": "Austral Website Bundle: the pages, the variables and the requests of the website of an Austral project",
+  "keywords": [
+    "austral",
+    "symfony",
+    "bundle",
+    "cms",
+    "website"
+  ],
+  "homepage": "https://austral.dev",
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "Matthieu Beurel",
+      "email": "matthieu@austral.dev",
+      "role": "Developer"
     },
-    "require-dev": {
-        "friendsofphp/php-cs-fixer": "^3.64",
-        "phpstan/phpstan": "^2.0",
-        "phpstan/phpstan-symfony": "^2.0"
-    },
-    "config": {
-        "sort-packages": true
-    },
-    "autoload": {
-        "psr-4": {
-            "Austral\\WebsiteBundle\\": ""
-        }
-    },
-    "minimum-stability": "dev",
-    "prefer-stable": true
+    {
+      "name": "Austral contributors",
+      "homepage": "https://github.com/austral-project/website-bundle/graphs/contributors"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/austral-project/website-bundle/issues",
+    "source": "https://github.com/austral-project/website-bundle",
+    "docs": "https://austral.dev",
+    "security": "https://github.com/austral-project/.github/blob/master/SECURITY.md"
+  },
+  "require": {
+    "php": ">=8.4 <9.0",
+    "austral/content-block-bundle": "^4.0",
+    "austral/contracts": "^4.0",
+    "austral/domain-bundle": "^4.0",
+    "austral/entity-bundle": "^4.0",
+    "austral/entity-file-bundle": "^4.0",
+    "austral/entity-translate-bundle": "^4.0",
+    "austral/http-bundle": "^4.0",
+    "austral/seo-bundle": "^4.0",
+    "austral/tools-bundle": "^4.0",
+    "doctrine/collections": "^2.2 || ^3.1",
+    "doctrine/doctrine-bundle": "^3.2.2",
+    "doctrine/orm": "^3.7",
+    "doctrine/persistence": "^3.3 || ^4.0",
+    "gedmo/doctrine-extensions": "^3.0",
+    "psr/clock": "^1.0",
+    "psr/container": "^2.0",
+    "psr/log": "^3.0",
+    "ramsey/uuid": "^4.9.1",
+    "symfony/config": "^7.4",
+    "symfony/dependency-injection": "^7.4",
+    "symfony/doctrine-bridge": "^7.4",
+    "symfony/event-dispatcher": "^7.4",
+    "symfony/event-dispatcher-contracts": "^3.5",
+    "symfony/http-foundation": "^7.4",
+    "symfony/http-kernel": "^7.4",
+    "symfony/routing": "^7.4",
+    "symfony/security-core": "^7.4",
+    "symfony/service-contracts": "^3.5",
+    "symfony/translation-contracts": "^3.5",
+    "symfony/validator": "^7.4",
+    "symfony/yaml": "^7.4",
+    "twig/twig": "^3.21"
+  },
+  "require-dev": {
+    "austral/admin-bundle": "^4.0",
+    "austral/design-bundle": "^4.0",
+    "austral/filter-bundle": "^4.0",
+    "austral/form-bundle": "^4.0",
+    "austral/list-bundle": "^4.0",
+    "friendsofphp/php-cs-fixer": "^3.64",
+    "phpstan/phpstan": "^2.0",
+    "phpstan/phpstan-symfony": "^2.0",
+    "phpunit/phpunit": "^11.5",
+    "symfony/browser-kit": "^7.4",
+    "symfony/css-selector": "^7.4",
+    "symfony/dom-crawler": "^7.4",
+    "symfony/form": "^7.4",
+    "symfony/framework-bundle": "^7.4",
+    "symfony/security-bundle": "^7.4",
+    "symfony/twig-bundle": "^7.4"
+  },
+  "suggest": {
+    "austral/admin-bundle": "The modules of the pages and of the variables, the button \"Create a page\" of the dashboard, the choice of the template of the pages (src/Bridge/Admin)",
+    "austral/form-bundle": "The variables of the website in the wysiwyg editors of the admin (src/Bridge/Admin)"
+  },
+  "autoload": {
+    "psr-4": {
+      "Austral\\WebsiteBundle\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Austral\\WebsiteBundle\\Tests\\": "tests/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "scripts": {
+    "cs": "php-cs-fixer fix --dry-run --diff",
+    "cs-fix": "php-cs-fixer fix",
+    "phpstan": "phpstan analyse",
+    "test": "phpunit",
+    "check": [
+      "@cs",
+      "@phpstan",
+      "@test"
+    ]
+  }
 }

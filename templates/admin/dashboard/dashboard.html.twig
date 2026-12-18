@@ -1,0 +1,12 @@
+{#
+ # This file is part of the Austral Website Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Block "website" of the dashboard of admin-bundle (DashboardListener): the button "Create a page". Variables: url,
+ # picto.
+ #}
+{%- trans_default_domain 'austral' -%}
+<twig:Austral:Buttons>
+  <twig:Austral:Button htmlTag="a" href="{{ url }}" picto="{{ picto }}" entitled="{{ 'dashboard.actions.createPage.entitled'|trans }}"/>
+</twig:Austral:Buttons>

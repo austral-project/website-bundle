@@ -1,0 +1,87 @@
+pages:
+  names:
+    pagesManage:
+      singular:                                 Page
+      plural:                                   Pages
+    config:
+      singular:                                 Configuration
+      plural:                                   Configuration
+    configConfig:
+      singular:                                 Configuration
+      plural:                                   Configuration
+
+  list:
+    page:
+      homepage:                                 Page d'accueil
+
+dashboard:
+  actions:
+    createPage:
+      entitled:                                 Créer une page
+
+fieldset:
+  contentBlock:                                 Contenu
+  content:                                      Valeur
+  content_by_domain:                            "Valeur : %domainName%"
+
+fields:
+  pageName:
+    entitled:                                   Nom de la page
+  refH1:
+    entitled:                                   Titre H1
+    placeholder:                                Le nom de la page par défaut
+  australPictoClass:
+    entitled:                                   Picto Austral
+  children:
+    entitled:                                   Sous pages
+  parent:
+    entitled:                                   Parent
+  summary:
+    entitled:                                   Résumé
+  isHomepage:
+    entitled:                                   Est une homepage
+  contentText:
+    entitled:                                   Contenu texte
+  contentBoolean:
+    entitled:                                   Valeur booléenne
+  internalLink:
+    entitled:                                   Lien interne
+    information:                                "Clé de l'objet lié (<classe>:<id>, donnée dans la configuration développeur de son formulaire) ou ROUTE_<route>"
+  homepage:
+    entitled:                                   Page d'accueil
+  entityExtends:
+    entitled:                                   Liaison d'entité
+    information:                                "Classes des objets listés par la page, séparées par « , » : la page est le parent de leur URL"
+  template:
+    entitled:                                   Template
+  withDomain:
+    entitled:                                   Valeur pour les domaines
+  functionName:
+    entitled:                                   Fonction
+  functionNameKey:
+    entitled:                                   Événement donnant la valeur
+
+choices:
+  config:
+    type:
+      all:                                      Tout
+      text:                                     Texte
+      internal-link:                            Lien interne
+      image:                                    Image
+      image-text:                               Image & texte
+      file:                                     Fichier
+      file-text:                                Fichier & texte
+      checkbox:                                 Case à cocher
+      function-name:                            Fonction
+
+  templates:
+    default:                                    Défaut
+
+errors:
+  not_null:                                     Cette valeur est obligatoire.
+  page_parent_cycle:                            Une page ne peut pas être placée sous elle-même ni sous une de ses sous-pages.
+
+error:
+  fallback:
+    title:                                      Une erreur est survenue
+    message:                                    "La page ne peut pas être affichée (%code% %text%). Merci de réessayer plus tard."

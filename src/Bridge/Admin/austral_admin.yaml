@@ -1,0 +1,41 @@
+# Modules of website-bundle in admin-bundle, added before the configuration of the application
+# (AustralWebsiteExtension::prepend(), only when admin-bundle is enabled). The application changes or disables them in
+# config/packages/austral_admin.yaml:
+#
+#   austral_admin:
+#     modules:
+#       config:
+#         children:
+#           config: { enabled: false }
+#
+# The keys and the routes of the 3.1 are kept, so the roles too: ROLE_PAGE, ROLE_PAGE_EDIT, ROLE_CONFIG_CONFIG...
+# The module "config/tracking" of the 3.1 is removed.
+austral_admin:
+  modules:
+    page:
+      name:                       Pages
+      picto:                      austral-picto/file-text
+      route:                      pages-manage
+      class:                      Austral\WebsiteBundle\Bridge\Admin\PageAdmin
+      entity_manager:             austral.entity_manager.page
+      translate:                  female_c
+      sortable:                   true
+      navigation:
+        position:                 10
+    config:
+      name:                       Configuration
+      picto:                      austral-picto/cog
+      route:                      config
+      translate:                  female_c
+      navigation:
+        position:                 500
+      children:
+        config:
+          name:                   Config
+          picto:                  austral-picto/cog
+          pictoTile:              gear
+          route:                  config
+          class:                  Austral\WebsiteBundle\Bridge\Admin\ConfigAdmin
+          entity_manager:         austral.entity_manager.config
+          translate:              female_c
+          downloadFormats:        [ csv ]

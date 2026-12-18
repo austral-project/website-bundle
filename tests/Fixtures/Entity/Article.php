@@ -1,0 +1,131 @@
+<?php
+
+/*
+ * This file is part of the Austral Website Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Austral\WebsiteBundle\Tests\Fixtures\Entity;
+
+use Austral\Contracts\File\FileInterface;
+use Austral\EntityBundle\Entity\Entity;
+use Austral\EntityFileBundle\Entity\Traits\EntityFileTrait;
+use Austral\SeoBundle\Attribute\UrlParameterObject;
+use Austral\SeoBundle\Entity\Interfaces\UrlParameterAwareInterface;
+use Austral\SeoBundle\Entity\Traits\TreePageParentTrait;
+use Austral\SeoBundle\Entity\Traits\UrlParameterTrait;
+use Austral\WebsiteBundle\Entity\Interfaces\PageInterface;
+use Austral\WebsiteBundle\Entity\Interfaces\WebsitePageParentInterface;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use Ramsey\Uuid\Uuid;
+
+/**
+ * Object of the application placed under a page of the website: its parent page is the page whose entityExtends lists
+ * its class (TreePageParentListener), among the pages it accepts (checkTreePageParent()).
+ *
+ * @extends Entity<object>
+ *
+ * @implements WebsitePageParentInterface<object>
+ * @implements FileInterface<object>
+ */
+#[ORM\Table(name: 'test_article')]
+#[ORM\Entity]
+#[UrlParameterObject(methodGenerateLastPath: 'getName', methodUrlName: 'getName')]
+class Article extends Entity implements WebsitePageParentInterface, UrlParameterAwareInterface, FileInterface, \Stringable
+{
+  /** @use EntityFileTrait<object> */
+  use EntityFileTrait;
+
+  use UrlParameterTrait;
+
+  /** @use TreePageParentTrait<object> */
+  use TreePageParentTrait;
+
+  /**
+   * @var string
+   */
+  #[ORM\Id]
+  #[ORM\Column(type: Types::STRING, length: 40)]
+  protected string $id;
+
+  /**
+   * @var string
+   */
+  #[ORM\Column(type: Types::STRING, length: 255)]
+  protected string $name = '';
+
+  /**
+   * Keys of the pages accepted as parent, null for every page.
+   *
+   * @var list<string>|null
+   */
+  protected ?array $acceptedParents = null;
+
+  /**
+   * Article constructor
+   *
+   * @param string $name
+   */
+  public function __construct(string $name = '')
+  {
+    parent::__construct();
+    $this->id = Uuid::uuid4()->toString();
+    $this->name = $name;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function __toString(): string
+  {
+    return $this->name;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getId(): string
+  {
+    return $this->id;
+  }
+
+  /**
+   * getName
+   *
+   * @return string
+   */
+  public function getName(): string
+  {
+    return $this->name;
+  }
+
+  /**
+   * acceptOnly
+   * The keys of the pages accepted as parent.
+   *
+   * @param list<string> $keynames
+   *
+   * @return $this
+   */
+  public function acceptOnly(array $keynames): static
+  {
+    $this->acceptedParents = $keynames;
+
+    return $this;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function checkTreePageParent(PageInterface $page): bool
+  {
+    return null === $this->acceptedParents || \in_array($page->getKeyname(), $this->acceptedParents, true);
+  }
+}

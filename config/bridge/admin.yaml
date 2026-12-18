@@ -1,0 +1,41 @@
+# Services of the bridge with admin-bundle, loaded only when AustralAdminBundle is enabled (AustralWebsiteExtension);
+# the modules are in src/Bridge/Admin/austral_admin.yaml.
+services:
+
+  ##### Admin classes of the modules
+  Austral\WebsiteBundle\Bridge\Admin\PageAdmin:
+    arguments:
+      $authorizationChecker: '@security.authorization_checker'
+      $pageEntityManager:    '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
+      $pageDomainIds:        '@Austral\WebsiteBundle\Page\PageDomainIds'
+    tags:
+      - { name: austral.admin }
+
+  Austral\WebsiteBundle\Bridge\Admin\ConfigAdmin:
+    arguments:
+      $domainsManagement:        '@Austral\DomainBundle\Services\DomainsManagement'
+      $configValueByDomainClass: '%austral.entity.config_value_by_domain.class%'
+    tags:
+      - { name: austral.admin }
+
+  ##### Listeners: button "Create a page" of the dashboard, choice of the template, variables of the wysiwyg editors
+  Austral\WebsiteBundle\Bridge\Admin\Listener\DashboardListener:
+    arguments:
+      $moduleRegistry: '@austral.admin.module_registry'
+      $moduleAccess:   '@Austral\AdminBundle\Security\ModuleAccess'
+      $adminUrls:      '@austral.admin.url_generator'
+    tags:
+      - { name: kernel.event_listener, event: austral.admin.dashboard, method: dashboard }
+
+  Austral\WebsiteBundle\Bridge\Admin\Listener\TemplateFormListener:
+    arguments:
+      $websiteConfiguration: '@Austral\WebsiteBundle\Configuration\WebsiteConfiguration'
+    tags:
+      - { name: kernel.event_listener, event: austral.admin.form.configure, method: formConfigure }
+
+  Austral\WebsiteBundle\Bridge\Admin\Listener\WysiwygVariablesListener:
+    arguments:
+      $configEntityManager: '@Austral\WebsiteBundle\EntityManager\ConfigEntityManager'
+    tags:
+      - { name: kernel.event_listener, event: austral.form.field.build, method: buildField }
+      - { name: kernel.reset, method: reset }

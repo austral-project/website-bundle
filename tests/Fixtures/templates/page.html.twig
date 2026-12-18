@@ -1,0 +1,12 @@
+{#
+ # Template of the pages of the test application (austral_website.templates.default and landing).
+ #}
+<!DOCTYPE html>
+<html lang="en">
+<body>
+  <main data-page="{{ currentPage.keyname }}" data-template="{{ template.name }}" data-parent="{{ pageParent is defined and pageParent ? pageParent.keyname : '' }}" data-handler="{{ handler|default('') }}" data-previous-page="{{ previousPageId|default('') }}" data-status-code="{{ statusCode|default('') }}">
+    <h1>{{ currentPage.name }}</h1>
+    <p data-variable="site">%site%</p>
+  </main>
+</body>
+</html>

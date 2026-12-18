@@ -1,0 +1,177 @@
+services:
+
+  ##### Configuration (austral_website)
+  Austral\WebsiteBundle\Configuration\WebsiteConfiguration:
+    arguments:
+      $config: '%austral_website%'
+  austral.website.config:
+    alias:  Austral\WebsiteBundle\Configuration\WebsiteConfiguration
+    public: true
+
+  ##### Entity managers (public: the modules of the admin fetch them by name)
+  Austral\WebsiteBundle\EntityManager\PageEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.page.class%'
+      $requestStack:          '@request_stack'
+      $defaultLanguage:       '%kernel.default_locale%'
+  austral.entity_manager.page:
+    alias:  Austral\WebsiteBundle\EntityManager\PageEntityManager
+    public: true
+
+  Austral\WebsiteBundle\EntityManager\ConfigEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.config.class%'
+      $requestStack:          '@request_stack'
+      $defaultLanguage:       '%kernel.default_locale%'
+  austral.entity_manager.config:
+    alias:  Austral\WebsiteBundle\EntityManager\ConfigEntityManager
+    public: true
+
+  ##### Domains of the pages
+  Austral\WebsiteBundle\Page\PageDomainIds:
+    arguments:
+      $domainsManagement: '@Austral\DomainBundle\Services\DomainsManagement'
+
+  ##### Parent page of the object shown (TreePageParentEvent of seo-bundle when it is not in memory)
+  Austral\WebsiteBundle\Page\PageParentResolver:
+    arguments:
+      $eventDispatcher: '@event_dispatcher'
+
+  ##### Variables of the website: computed at the first use, replaced in the HTML of the pages
+  Austral\WebsiteBundle\Config\ConfigVariable:
+    arguments:
+      $configEntityManager: '@Austral\WebsiteBundle\EntityManager\ConfigEntityManager'
+      $eventDispatcher:     '@event_dispatcher'
+      $domainsManagement:   '@Austral\DomainBundle\Services\DomainsManagement'
+      $urlContextProvider:  '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $fileLinkGenerator:   '@austral.entity_file.link.generator'
+      $router:              '@router'
+      $linkResolver:        '@Austral\Contracts\Link\LinkResolverInterface'
+      $logger:              '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+      - { name: monolog.logger, channel: austral_website }
+  austral.website.config_variable:
+    alias:  Austral\WebsiteBundle\Config\ConfigVariable
+    public: true
+
+  Austral\WebsiteBundle\Config\ConfigVariableReplacer:
+    arguments:
+      $configVariable: '@Austral\WebsiteBundle\Config\ConfigVariable'
+      $clock:          '@?clock'
+      $logger:         '@?logger'
+    tags:
+      - { name: monolog.logger, channel: austral_website }
+
+  ##### Handlers: the default one (austral_website.handler, public alias austral.website.handler) and the handlers of
+  ##### the application (WebsiteHandlerInterface, autoconfiguration), in the service locator of HandlerLocator
+  ##### (WebsiteHandlerPass)
+  Austral\WebsiteBundle\Handler\WebsiteHandler:
+    arguments:
+      $dispatcher:           '@event_dispatcher'
+      $translator:           '@translator'
+      $router:               '@router'
+      $requestStack:         '@request_stack'
+      $environment:          '%kernel.environment%'
+      $debug:                '@austral.tools.debug'
+      $authorizationChecker: '@?security.authorization_checker'
+      $websiteConfiguration: '@Austral\WebsiteBundle\Configuration\WebsiteConfiguration'
+      $configVariable:       '@Austral\WebsiteBundle\Config\ConfigVariable'
+    tags:
+      - { name: austral_website.handler }
+      - { name: kernel.reset, method: reset }
+
+  Austral\WebsiteBundle\Handler\HandlerLocator:
+    arguments:
+      $handlers:       ~
+      $defaultHandler: '%austral_website.handler%'
+
+  ##### Template of the page of the request
+  Austral\WebsiteBundle\Template\TemplateParameters:
+    tags:
+      - { name: kernel.reset, method: reset }
+  austral.website.template:
+    alias:  Austral\WebsiteBundle\Template\TemplateParameters
+    public: true
+
+  ##### Requests of the website (_austral_http_event: WebsiteHttpEvent)
+  Austral\WebsiteBundle\Request\WebsiteRequestProcessor:
+    arguments:
+      $domainRedirectResolver: '@Austral\DomainBundle\Services\DomainRedirectResolver'
+      $domainsManagement:      '@Austral\DomainBundle\Services\DomainsManagement'
+      $urlResolver:            '@Austral\SeoBundle\Routing\UrlResolver'
+      $urlContextProvider:     '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlIndex:               '@Austral\SeoBundle\Index\UrlIndex'
+      $protectionChecker:      '@Austral\SeoBundle\Protection\ProtectionChecker'
+      $seoConfiguration:       '@Austral\SeoBundle\Configuration\SeoConfiguration'
+      $handlerLocator:         '@Austral\WebsiteBundle\Handler\HandlerLocator'
+      $templateParameters:     '@Austral\WebsiteBundle\Template\TemplateParameters'
+      $websiteConfiguration:   '@Austral\WebsiteBundle\Configuration\WebsiteConfiguration'
+      $pageParentResolver:     '@Austral\WebsiteBundle\Page\PageParentResolver'
+
+  Austral\WebsiteBundle\EventSubscriber\WebsiteHttpEventSubscriber:
+    arguments:
+      $configuration:           '@Austral\WebsiteBundle\Configuration\WebsiteConfiguration'
+      $debug:                   '@austral.tools.debug'
+      $websiteRequestProcessor: '@Austral\WebsiteBundle\Request\WebsiteRequestProcessor'
+    tags:
+      - { name: kernel.event_subscriber }
+
+  Austral\WebsiteBundle\Listener\ConfigVariableResponseListener:
+    arguments:
+      $configVariableReplacer: '@Austral\WebsiteBundle\Config\ConfigVariableReplacer'
+    tags:
+      - { name: kernel.event_listener, event: austral.event.http.website.response, method: onResponse }
+
+  ##### Error pages (error-<code>, error, fallback page)
+  Austral\WebsiteBundle\Error\ErrorPageRenderer:
+    arguments:
+      $pageEntityManager:    '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
+      $pageDomainIds:        '@Austral\WebsiteBundle\Page\PageDomainIds'
+      $pageParentResolver:   '@Austral\WebsiteBundle\Page\PageParentResolver'
+      $urlContextProvider:   '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlIndex:             '@Austral\SeoBundle\Index\UrlIndex'
+      $urlResolver:          '@Austral\SeoBundle\Routing\UrlResolver'
+      $handlerLocator:       '@Austral\WebsiteBundle\Handler\HandlerLocator'
+      $templateParameters:   '@Austral\WebsiteBundle\Template\TemplateParameters'
+      $websiteConfiguration: '@Austral\WebsiteBundle\Configuration\WebsiteConfiguration'
+      $twig:                 '@twig'
+
+  Austral\WebsiteBundle\Listener\ErrorPageListener:
+    arguments:
+      $errorPageRenderer: '@Austral\WebsiteBundle\Error\ErrorPageRenderer'
+      $environment:       '%kernel.environment%'
+      $logger:            '@?logger'
+    tags:
+      - { name: kernel.event_listener, event: austral.event.http.website.exception, method: onException }
+      - { name: monolog.logger, channel: austral_website }
+
+  ##### Controller (public: the controller resolver reads it from the container)
+  Austral\WebsiteBundle\Controller\WebsiteController:
+    public: true
+    arguments:
+      $router: '@router'
+      $twig:   '@twig'
+    tags:
+      - { name: controller.service_arguments }
+
+  ##### Parent page of the objects of the application (TreePageParentEvent of seo-bundle, entityExtends)
+  Austral\WebsiteBundle\Listener\TreePageParentListener:
+    arguments:
+      $pageEntityManager: '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
+      $pageDomainIds:     '@Austral\WebsiteBundle\Page\PageDomainIds'
+    tags:
+      - { name: kernel.event_listener, event: austral.seo.tree_page_parent, method: onTreePageParent }
+      - { name: kernel.reset, method: reset }
+
+  ##### Copy of a page (after the listener of domain-bundle)
+  Austral\WebsiteBundle\Listener\PageDuplicateListener:
+    arguments:
+      $pageEntityManager: '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
+      $pageDomainIds:     '@Austral\WebsiteBundle\Page\PageDomainIds'
+    tags:
+      - { name: kernel.event_listener, event: austral.entity_manager.duplicate, method: duplicate, priority: -10 }

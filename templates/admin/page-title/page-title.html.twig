@@ -1,0 +1,11 @@
+{#
+ # This file is part of the Austral Website Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Column of the name of a page (PageAdmin): its name and its H1. Variables: item (the page).
+ #}
+<span>{{ item.name }}</span>
+{%- if item.refH1 %}
+  <span>{{ item.refH1 }}</span>
+{%- endif %}

@@ -1,0 +1,26 @@
+# Routes of website-bundle, imported by the application without prefix and AFTER its own routes, at the end of
+# config/routes.yaml (the files of config/routes/ are loaded before it; the Flex recipe adds the import there): the
+# route of the pages takes every path that has no "_" (as in 3.1).
+#
+#   # config/routes.yaml (last lines)
+#   austral_website:
+#     resource: '@AustralWebsiteBundle/config/routes.yaml'
+#
+# A route of the application served by the website keeps the default _austral_http_event; with _austral_page: true
+# the page of its "slug" is resolved too (a step of a page: /{slug}/step), and _handler_method gives the method of
+# the handler.
+austral_website_homepage:
+  path:         /
+  controller:   Austral\WebsiteBundle\Controller\WebsiteController::homepage
+  defaults:
+    _austral_http_event:  Austral\WebsiteBundle\Event\WebsiteHttpEvent
+    _austral_page:        true
+
+austral_website_page:
+  path:         /{slug}
+  controller:   Austral\WebsiteBundle\Controller\WebsiteController::page
+  requirements:
+    slug:       "^((?!_).)*"
+  defaults:
+    _austral_http_event:  Austral\WebsiteBundle\Event\WebsiteHttpEvent
+    _austral_page:        true
