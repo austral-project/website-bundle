@@ -12,6 +12,7 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- `WebsiteHttpEventSubscriber` sets the security context `website` of http-bundle (`HttpRequest::setSecurityContext()`) on `austral.event.http.request.initialise` (a `WebsiteHttpEvent` only): the requests of the website get the Content Security Policy and the security headers of `austral_http.content_security_policy.website` and `austral_http.security_headers.website`, merged with `default`
 - `Bridge\Admin\PageLinkSelectorProvider` (tag `austral_content_block.link_selector_provider`, priority 10): the pages in the selector of the internal links of content-block-bundle, one group by site, as a tree, with their URL and a search on their name. `PageRepository::selectForLinks()`.
 - `Request\WebsiteRequestProcessor`: the request of the website is prepared outside of the event subscriber, on the
   main request only, before `kernel.controller`: redirection of the domain (`DomainRedirectResolver` of domain-bundle),

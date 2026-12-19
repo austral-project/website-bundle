@@ -23,6 +23,7 @@ use Austral\DomainBundle\Services\DomainRedirectResolver;
 use Austral\DomainBundle\Services\DomainsManagement;
 use Austral\EntityBundle\Event\EntityManagerEvent;
 use Austral\EntityFileBundle\File\Link\Generator;
+use Austral\HttpBundle\Event\Interfaces\HttpEventInterface;
 use Austral\SeoBundle\Configuration\SeoConfiguration;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\Event\TreePageParentEvent;
@@ -371,6 +372,7 @@ final class ContainerTest extends TestCase
 
     self::assertSame([[]], $container->getDefinition(WebsiteHttpEventSubscriber::class)->getTag('kernel.event_subscriber'));
     self::assertSame([
+      HttpEventInterface::EVENT_AUSTRAL_HTTP_REQUEST_INITIALISE => ['onRequestInitialise', WebsiteHttpEventSubscriber::PRIORITY],
       WebsiteHttpEvent::EVENT_AUSTRAL_HTTP_REQUEST => ['onRequest', WebsiteHttpEventSubscriber::PRIORITY],
       WebsiteHttpEvent::EVENT_AUSTRAL_HTTP_RESPONSE => ['onResponse', WebsiteHttpEventSubscriber::PRIORITY],
     ], WebsiteHttpEventSubscriber::getSubscribedEvents());
