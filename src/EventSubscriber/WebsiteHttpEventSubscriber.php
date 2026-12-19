@@ -29,6 +29,8 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
  *
  * The HTTP events of the main requests of the website (WebsiteHttpEvent, dispatched by the HttpListener of
  * http-bundle; never for a sub-request):
+ * - austral.event.http.request.initialise (a WebsiteHttpEvent only): security headers of the context "website"
+ *   (content_security_policy.website and security_headers.website of http-bundle, merged with default);
  * - austral.event.http.website.request: the request is prepared by WebsiteRequestProcessor (host, URL, object,
  *   handler, template); a redirection ends it;
  * - austral.event.http.website.response (priority -2048 in http-bundle, after the ProtectionListener of seo-bundle):
@@ -76,6 +78,8 @@ final class WebsiteHttpEventSubscriber extends HttpEventSubscriber
   public static function getSubscribedEvents(): array
   {
     return [
+      // Dispatched by the HttpListener of http-bundle under the name of the interface, for every HTTP event
+      HttpEventInterface::EVENT_AUSTRAL_HTTP_REQUEST_INITIALISE => ['onRequestInitialise', self::PRIORITY],
       WebsiteHttpEvent::EVENT_AUSTRAL_HTTP_REQUEST => ['onRequest', self::PRIORITY],
       WebsiteHttpEvent::EVENT_AUSTRAL_HTTP_RESPONSE => ['onResponse', self::PRIORITY],
     ];
@@ -86,6 +90,11 @@ final class WebsiteHttpEventSubscriber extends HttpEventSubscriber
    */
   public function onRequestInitialise(HttpEventInterface $httpEvent): void
   {
+    if (!$httpEvent instanceof WebsiteHttpEvent)
+    {
+      return;
+    }
+    $httpEvent->getHttpRequest()?->setSecurityContext('website');
   }
 
   /**
