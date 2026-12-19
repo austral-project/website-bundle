@@ -9,6 +9,9 @@ pages:
     configConfig:
       singular:                                 Config
       plural:                                   Config
+    configSocialNetwork:
+      singular:                                 Social network
+      plural:                                   Social networks
 
   list:
     page:
@@ -60,6 +63,15 @@ fields:
     entitled:                                   Function
   functionNameKey:
     entitled:                                   Event giving the value
+  socialNetworkUrl:
+    entitled:                                   Profile URL
+    placeholder:                                'https://'
+  socialNetworkIsActive:
+    entitled:                                   Shown on the website
+  socialNetworkPicto:
+    entitled:                                   Picto image
+  graphicItemIcon:
+    entitled:                                   Picto of the library
 
 choices:
   config:
@@ -80,8 +92,16 @@ choices:
 errors:
   not_null:                                     This value is required.
   page_parent_cycle:                            A page cannot be under itself or under one of its sub-pages.
+  page_domain_parent:                           "The page \"%name%\" cannot go to this domain: its parent page \"%parent%\" is in another site."
+  page_domain_parent_unattached:                "The page \"%name%\" is under the page \"%parent%\", which is not attached to a domain: attach the parent page first."
+  page_domain_child:                            "The sub-page \"%name%\" of \"%parent%\" is in another site: move it before attaching its parent page."
+  page_domain_homepage:                         "This domain already has a homepage: the page \"%name%\" cannot go there."
+  page_domain_homepage_all:                     "The homepage \"%name%\" cannot go to every domain: choose a site."
 
 error:
   fallback:
     title:                                      An error occurred
     message:                                    "The page cannot be displayed (%code% %text%). Please try again later."
+
+notices:
+  page_domain_keyname_renamed:                  "The key \"%keyname%\" of the page \"%name%\" is already used in this domain: it becomes \"%new%\"."

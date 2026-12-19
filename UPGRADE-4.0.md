@@ -130,7 +130,7 @@ grep -rn "translation.js\|austral_website_translation_json" templates/
 | 3.1 | 4.0 |
 |-----|-----|
 | `protocol`, `compression_gzip` | removed (the compression of the responses is given by http-bundle) |
-| `form.socialNetworkEnabled` | removed: the social networks are in the SEO of the URLs (seo-bundle) |
+| `form.socialNetworkEnabled` | removed: the sharing fields of a page (social title, description and image) are in the SEO of its URL (seo-bundle); the accounts of the social networks of the site are in website-bundle (see [Social networks](#social-networks-social-network-bundle)) |
 | `languages` | removed: `austral_seo.languages` on a single domain, the domains of domain-bundle otherwise |
 | `templates.sitemap`, `templates.guideline`, `templates.guidelineElements`, `templates.robots` | removed |
 | `templates.default` (`@AustralWebsite/Front/page.html.twig`) | `@AustralWebsite/page/page.html.twig`, empty: give your own |
@@ -311,8 +311,9 @@ A read never creates a translation: `getName()`, `getRefH1()`... return `null` w
 current language.
 
 The traits `EntitySocialNetworkTrait` and `EntitySocialNetworkTranslateMasterTrait` are removed, with the cropper
-`social` and the upload rule `social_image` of website-bundle: the social networks of a page are the fields of its URL
-(seo-bundle). See [Social columns](#social-columns).
+`social` and the upload rule `social_image` of website-bundle: the sharing fields of a page (social title, description
+and image) are the fields of its URL (seo-bundle). See [Social columns](#social-columns). The accounts of the social
+networks of the site are in website-bundle: see [Social networks](#social-networks-social-network-bundle).
 
 ### Parent page of the objects (`entityExtends`)
 
@@ -427,6 +428,104 @@ The traits `EntitySocialNetworkTrait` and `EntitySocialNetworkTranslateMasterTra
 > (`austral_seo_url_parameter.social_title`, `social_description`, `social_image`): move the values before, or keep
 > the columns until they are moved (remove the `DROP COLUMN` from the migration).
 
+### Social networks (social-network-bundle)
+
+social-network-bundle is not ported to 4.0: its social networks are now in website-bundle (configuration of the site),
+with the same tables and columns (`austral_social_network`, `austral_social_network_translate`), the same admin route
+(`config/social-network`) and the same roles (`ROLE_CONFIG_SOCIAL_NETWORK...`). The migration of the data of 3.1 will
+be given later by upgrade-bundle; until then, follow the steps below.
+
+1. Remove the bundle from `composer.json` and from `config/bundles.php`:
+
+   ```diff
+   - "austral/social-network-bundle": "^3.1"
+   ```
+
+   ```diff
+   - Austral\SocialNetworkBundle\AustralSocialNetworkBundle::class => ['all' => true],
+   ```
+
+2. Move the entities of the application to `src/Entity/Austral/WebsiteBundle/` and rename the namespaces:
+
+   ```bash
+   mkdir -p src/Entity/Austral/WebsiteBundle
+   mv src/Entity/Austral/SocialNetworkBundle/SocialNetwork.php \
+      src/Entity/Austral/SocialNetworkBundle/SocialNetworkTranslate.php src/Entity/Austral/WebsiteBundle/
+   grep -rl 'SocialNetworkBundle' src/ config/ templates/ | xargs -r sed -i \
+     -e 's/App\\Entity\\Austral\\SocialNetworkBundle/App\\Entity\\Austral\\WebsiteBundle/g' \
+     -e 's/Austral\\SocialNetworkBundle\\/Austral\\WebsiteBundle\\/g'
+   ```
+
+   Then check what is left by hand (`grep -rn "SocialNetwork" src/ config/ templates/`): the admin class of 3.1
+   (`Austral\SocialNetworkBundle\Admin\SocialNetworkAdmin`) becomes `Austral\WebsiteBundle\Bridge\Admin\SocialNetworkAdmin`,
+   not `Austral\WebsiteBundle\Admin\...`.
+
+3. The skeletons of 3.1 use Doctrine annotations: write the entities with attributes, as the skeletons of the Flex
+   recipe. The table names do not change.
+
+   ```php
+   namespace App\Entity\Austral\WebsiteBundle;
+
+   use Austral\WebsiteBundle\Entity\SocialNetwork as BaseSocialNetwork;
+   use Austral\WebsiteBundle\Repository\SocialNetworkRepository;
+   use Doctrine\ORM\Mapping as ORM;
+
+   #[ORM\Table(name: 'austral_social_network')]
+   #[ORM\Entity(repositoryClass: SocialNetworkRepository::class)]
+   #[ORM\HasLifecycleCallbacks]
+   class SocialNetwork extends BaseSocialNetwork
+   {
+     public function getTranslateClassname(): string
+     {
+       return SocialNetworkTranslate::class;
+     }
+   }
+   ```
+
+   `SocialNetworkTranslate` extends `Austral\WebsiteBundle\Entity\SocialNetworkTranslate`, table
+   `austral_social_network_translate`.
+
+4. Replace the parameters of 3.1:
+
+   | 3.1 | 4.0 |
+   |-----|-----|
+   | `austral.entity.social_network.class`, `austral.entity.social_network_translate.class` | same names, default `App\Entity\Austral\WebsiteBundle\SocialNetwork` and `SocialNetworkTranslate` |
+   | `austral.admin.class.social_network.class` | removed: `austral_admin: { modules: { config: { children: { social_network: { class: App\Admin\SocialNetworkAdmin } } } } }` |
+   | `austral.admin.modules.social_network_bundle.config.enabled`, `austral.admin.modules.social_network_bundle.config.social_network.enabled` | removed: `austral_admin: { modules: { config: { children: { social_network: { enabled: false } } } } }` |
+   | module `config_social/social_network` | module `config/social_network`, child of the module `config` of website-bundle, same route |
+   | `austral_entity_file.uploads.social_network_bundle`, `austral_entity_file.cropper.social_network_bundle` | `austral_entity_file.uploads.website_bundle`, `austral_entity_file.cropper.website_bundle` (same rule and cropper `social_network_picto`, same values) |
+
+   > **Warning:** the parameters `austral.admin.class.social_network.class` and
+   > `austral.admin.modules.social_network_bundle.*` are ignored without error.
+
+5. In the templates, read the social networks with `austral_social_networks()` (see the README).
+
+The admin keeps the fields of 3.1, but the key (`keyname`) is now shown to the root users only (it was shown to every
+user in 3.1). The picto of graphic-items-bundle (`graphicItemIcon`) is in the admin only when graphic-items-bundle is
+installed; the column `graphic_item_icon` stays mapped.
+
+The tables do not change: once the entities are moved, `doctrine:migrations:diff` must propose nothing for
+`austral_social_network` and `austral_social_network_translate`. If it does, read the SQL before you run it.
+
+> **Warning:** two values of 3.1 are read differently.
+>
+> - `is_active` `NULL` is read as inactive: the social network is not shown on the website. Store this value
+>   explicitly, then activate in the admin the social networks to show:
+>
+>   ```sql
+>   UPDATE austral_social_network SET is_active = 0 WHERE is_active IS NULL;
+>   ```
+> - `domain_id` `NULL`: such a row belongs to the master domain (the first domain `isMaster` by position), on the
+>   website and in the admin (the variant of the master domain of domain-bundle lists it too), as for the pages. With
+>   several master domains, attach the rows of the other sites to their site in the admin page "Unattached elements"
+>   of domain-bundle (module `domain/unattached`, see its README), which lists the rows without domain on a site with
+>   several master domains. Or give them their domain by hand: the id of their domain, or `for-all-domains`
+>   (`DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS`) for all the domains; for example:
+>
+>   ```sql
+>   UPDATE austral_social_network SET domain_id = '<id of the domain>' WHERE domain_id IS NULL;
+>   ```
+
 ### Error pages
 
 The error pages are rendered by `ErrorPageListener` outside of the environment `dev`: the page `error-<code>`, else
@@ -487,6 +586,12 @@ The modules are added by `prepend()`; the parameters of 3.1 are not kept:
 > **Warning:** the parameters `austral.admin.class.*` and `austral.admin.modules.website_bundle.*` are ignored without
 > error: an Admin class of the application set there is no longer used.
 
+The alternative text and the name of the file of the image of a page and of the picto of a social network are in the
+modal of the editor of the file (button "Edit" of the upload), added by entity-file-bundle from `#[UploadParameters]`
+(`virtualNameField`, `altField`) of `PageTranslate::$image` and `SocialNetwork::$picto`: an Admin class of the
+application that extends `PageAdmin` or `SocialNetworkAdmin` and added `imageAlt` / `imageReelname` or `pictoAlt` /
+`pictoReelname` can remove them (an input kept by the Admin class stays where it is, it is not duplicated).
+
 The keys and the routes of the modules are kept, so are the roles (`ROLE_PAGE...`, `ROLE_CONFIG_CONFIG...`). The
 templates of 3.1 (`@AustralWebsite/Admin/...`, `@AustralWebsite/Front/...`) are removed; an override in
 `templates/bundles/AustralWebsiteBundle/` of these templates is no longer used, without error.
@@ -499,10 +604,14 @@ drops or renames one of their columns comes from another bundle: check it before
 
 - **`domain_id`.** The domain of the pages and of the values by domain is mapped by `FilterByDomainTrait` of
   domain-bundle on the column `domain_id` of 3.1 (nullable). The pages with `domain_id` `NULL` belong to the master
-  domain. Check that the diff does not rename this column (a domain-bundle 4 without the fix of the column name maps
-  `domainId`).
+  domain. With several master domains, attach the pages of the other sites in the admin page "Unattached elements" of
+  domain-bundle (module `domain/unattached`): a page goes with its sub-pages, and a key already used in the site is
+  renamed `<key>-2`, `<key>-3`... (see the README, "Pages without site"). Check that the diff does not rename this
+  column (a domain-bundle 4 without the fix of the column name maps `domainId`).
 - **Tracking.** See [Tracking](#tracking).
 - **Social columns.** See [Social columns](#social-columns).
+- **Social networks.** The tables `austral_social_network` and `austral_social_network_translate` of
+  social-network-bundle 3.1 are kept as they are; see [Social networks](#social-networks-social-network-bundle).
 
 Then:
 

@@ -28,10 +28,11 @@ The pages, the variables and the requests of the website of an Austral project.
 domain-bundle and seo-bundle are required: the domains give the sites, seo-bundle gives the URLs, the redirections,
 the SEO and the protection of the pages.
 
-Optional: [austral/admin-bundle](https://github.com/austral-project/admin-bundle) 4 (modules of the pages and of the
-variables, button "Create a page" of the dashboard, choice of the template) and
+Optional: [austral/admin-bundle](https://github.com/austral-project/admin-bundle) 4 (modules of the pages, of the
+variables and of the social networks, button "Create a page" of the dashboard, choice of the template),
 [austral/form-bundle](https://github.com/austral-project/form-bundle) 4 (variables of the website in the wysiwyg
-editors of the admin).
+editors of the admin) and [austral/graphic-items-bundle](https://github.com/austral-project/graphic-items-bundle) 4
+(picto of its library for the social networks, in their admin).
 
 ## Installation
 
@@ -54,8 +55,9 @@ return [
 Then, without Flex, create the entities of the application in `src/Entity/Austral/WebsiteBundle/` (the classes of the
 bundle are mapped superclasses): `Page` (table `austral_website_page`), `PageTranslate`
 (`austral_website_page_translate`), `Config` (`austral_website_config`), `ConfigTranslate`
-(`austral_website_config_translate`) and `ConfigValueByDomain` (`austral_website_config_value_by_domain`). `Page` and
-`Config` give the class of their translations:
+(`austral_website_config_translate`), `ConfigValueByDomain` (`austral_website_config_value_by_domain`), `SocialNetwork`
+(`austral_social_network`) and `SocialNetworkTranslate` (`austral_social_network_translate`). `Page`, `Config` and
+`SocialNetwork` give the class of their translations:
 
 ```php
 namespace App\Entity\Austral\WebsiteBundle;
@@ -157,6 +159,12 @@ A `Page` is a tree of pages by domain, sorted by position, with the homepage at 
   domains (`for-all-domains`). A page without domain (`domain_id` `NULL`, saved by 3.1) belongs to the master domain;
 - `entityExtends`: the classes of the objects listed by the page, see
   [Parent page of the objects](#parent-page-of-the-objects-entityextends).
+
+With `#[ContentBlockTarget(link: true)]`, a page is the target of the internal links of content-block-bundle. In the
+selector of the internal links of the admin, `Bridge\Admin\PageLinkSelectorProvider` gives one group by site (the
+domains without the virtual ones, the master first; one group "Pages" without domain), its pages as a tree with their
+URL, and a search on their name. The group of the master site replaces the flat list of content-block. The pages of
+all the domains are in every site.
 
 Any entity using `Austral\WebsiteBundle\Entity\Traits\EntityTemplateTrait` (column `template`) is rendered with the
 template of its name, `default` when it has none.
@@ -496,11 +504,87 @@ The title, the description, the robots, the canonical URL, the `hreflang` and th
 `<twig:Austral:SeoHead />` of seo-bundle, the links by `austral_path(object)` and `austral_url(object)`. The sitemap,
 `/robots.txt`, the redirections and the protection of the pages are served by seo-bundle. See its README.
 
+### Social networks
+
+The social networks of the site (the accounts of the site on Facebook, LinkedIn, X...) were given by
+social-network-bundle in 3.1; they are now in website-bundle. A social network (`Entity\SocialNetwork`, table
+`austral_social_network`) has a name, a key (`keyname`), a position, an active flag, a domain (one domain, or all the
+domains) and two pictos: an uploaded image (`picto`, `pictoAlt`, `pictoReelname`; upload rule and square cropper
+`social_network_picto`) and a picto of the library of graphic-items-bundle (`graphicItemIcon`, `<library>/<name>`). Its
+URL is translated (`Entity\SocialNetworkTranslate`, table `austral_social_network_translate`).
+
+`SocialNetwork\SocialNetworks` (public alias `austral.website.social_networks`) gives the social networks of a URL
+context, of the current request by default (one query by context and request, `kernel.reset`):
+
+- the active social networks of the domain of the context and of all the domains, by position;
+- with their URL in the language of the context: a social network without URL in this language, or whose URL is not
+  `http` or `https`, is left out;
+- an unknown domain gives no social network, neither those of the master domain nor those of all the domains; without
+  domain (single site), every active social network is given.
+
+In the templates, `austral_social_networks()` (optional argument: a `UrlContext`) returns these social networks as
+`SocialNetwork\SocialNetworkView`: `name`, `keyname`, `url`, `pictoAlt`, `graphicItemIcon` and `pictoUrl`
+(`getPictoUrl()`: the URL of the uploaded picto by entity-file-bundle, generated only when it is read, `null` without
+picto). A footer:
+
+```twig
+{% set socialNetworks = austral_social_networks() %}
+{% if socialNetworks is not empty %}
+  <ul class="social-networks">
+    {% for socialNetwork in socialNetworks %}
+      <li>
+        <a href="{{ socialNetwork.url }}" target="_blank" rel="noopener noreferrer">
+          {% if socialNetwork.pictoUrl is not null %}
+            <img src="{{ socialNetwork.pictoUrl }}" alt="{{ socialNetwork.pictoAlt ?? '' }}">
+          {% elseif socialNetwork.graphicItemIcon is not null %}
+            {# component of graphic-items-bundle #}
+            <twig:Austral:GraphicItem keyname="{{ socialNetwork.graphicItemIcon }}" size="sm"/>
+          {% endif %}
+          <span>{{ socialNetwork.name }}</span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+```
+
+`{{ socialNetwork.url }}` is escaped by Twig, as every value: never add `|raw`. Only `http(s)` URLs are given, so a
+`javascript:` URL saved in 3.1 is never written in a link.
+
+`SocialNetworks` is also the `SocialProfileProviderInterface` of seo-bundle (alias of the interface): the profiles of a
+context are the URLs above, and the name of the organization is the name of the domain of the site (the master domain on
+a single site). A virtual domain (the master domain created by domain-bundle when the database has none) or an unknown
+domain has no name: seo-bundle then uses the title suffix of the context. seo-bundle writes `twitter:site` and the
+JSON-LD `Organization` of the homepage (`sameAs`) from them; see its README.
+
 ### Copy of a page
 
 When a page is copied (`austral.entity_manager.duplicate`, after the listener of domain-bundle that gives the copy its
 domain): the copy into another domain gets the homepage of this domain as parent (a homepage keeps no parent), and its
-key stays unique in its domain (`<key>-2`, `<key>-3`...).
+key stays unique in its domain (`<key>-2`, `<key>-3`..., `Page\PageKeynames`). A copy into every domain
+(`for-all-domains`) is seen by every site: its key is compared to the keys of the pages of every site.
+
+### Pages without site (domain-bundle)
+
+In the page "Unattached elements" of domain-bundle (pages of a deleted domain, and pages without domain on a site with
+several master domains), `Listener\PageDomainReassignListener` keeps a page and its sub-pages in the same site, as the
+URLs of seo-bundle require:
+
+- the list shows the roots of the branches only: a page whose parent is listed too goes with it;
+- a page goes to its site with its sub-pages not attached to a domain;
+- the reassignment is refused, and nothing is changed, when a page chosen is under a page of another site, or under a
+  page not attached to a domain that is not chosen (attach the parent first); when one of its sub-pages attached to a
+  domain is in another site; when a homepage goes to every domain (`for-all-domains`: choose a site); when the domain
+  chosen already has a homepage and a homepage goes there, or two homepages go there;
+- then, the domains changed (event `austral.domain.reassign.apply`), a key already used in the domain chosen, or twice
+  in the pages that go there, is renamed `<key>-2`, `<key>-3`... as for a copy, and a message gives each key renamed.
+  For `for-all-domains`, the keys of the pages of every site are read. The homepage of the domain is read without the
+  pages moved (`PageRepository::retrieveHomepage($domainIds, $excludedIds)`), and so are the keys
+  (`selectKeynamesLike($keyname, $domainIds, $excludedIds)`).
+
+> **Known limitation:** the database has no unique constraint on the key of a page in its domain (`domain_id`,
+> `keyname`): the key is checked by a query before the flush. Two copies or reattachments made at the same time by two
+> users can give two pages of a domain the same key.
 
 ### Administration (admin-bundle)
 
@@ -510,6 +594,7 @@ When admin-bundle 4 is installed, the bridge `src/Bridge/Admin/` adds:
 |--------|-------|---------|
 | `page` | `pages-manage` | The tree of the pages of a domain (homepage, then the pages under it with their children; the pages of all the domains); the form of a page |
 | `config/config` | `config` | The variables of the website (export CSV and XLSX); the fields of the values follow the type; values by domain with `withDomain` |
+| `config/social_network` | `config/social-network` | The social networks of a domain and of all the domains (variant by domain of domain-bundle), sortable: picto, name, active; the form of a social network |
 
 - In the form of a page, a page that is not the homepage has a parent (the homepage of the domain by default); a page
   or one of its descendants cannot be its parent. The key, the picto and `entityExtends` are shown to the root users
@@ -543,6 +628,8 @@ first field of the request), never the values. `variables: false` gives no varia
 | `Configuration\WebsiteConfiguration` | `austral.website.config` |
 | `EntityManager\PageEntityManager` | `austral.entity_manager.page` |
 | `EntityManager\ConfigEntityManager` | `austral.entity_manager.config` |
+| `EntityManager\SocialNetworkEntityManager` | `austral.entity_manager.social_network` |
+| `SocialNetwork\SocialNetworks` | `austral.website.social_networks` |
 | `Config\ConfigVariable` | `austral.website.config_variable` |
 | `Template\TemplateParameters` | `austral.website.template` |
 | the default handler (`austral_website.handler`) | `austral.website.handler` |

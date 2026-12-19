@@ -1,5 +1,7 @@
-# Rule of the uploads of the images of the pages (PageTranslate::$image), merged with the rules of the application by
-# entity-file-bundle (EntityFileCompiler): the application changes it in austral_entity_file.uploads.page_image.
+# Rules of the uploads of the images of the pages (PageTranslate::$image) and of the pictos of the social networks
+# (SocialNetwork::$picto), and the cropper of these pictos, merged with the rules of the application by
+# entity-file-bundle (EntityFileCompiler): the application changes them in austral_entity_file.uploads.page_image,
+# austral_entity_file.uploads.social_network_picto and austral_entity_file.cropper.social_network_picto.
 parameters:
 
   austral_entity_file.uploads.website_bundle:
@@ -13,3 +15,19 @@ parameters:
         - 'image/gif'
         - 'image/svg'
         - 'image/svg+xml'
+    social_network_picto:
+      size:
+        max: "2M"
+      mimeTypes:
+        - 'image/jpg'
+        - 'image/jpeg'
+        - 'image/png'
+        - 'image/gif'
+        - 'image/svg'
+        - 'image/svg+xml'
+
+  austral_entity_file.cropper.website_bundle:
+    social_network_picto:
+      name:   Social Picto
+      ratio:  1 / 1
+      picto:  austral-picto-maximize

@@ -18,6 +18,15 @@ services:
     tags:
       - { name: austral.admin }
 
+  # The picto of graphic-items-bundle only when it is enabled (bridge/admin_graphic_items.yaml)
+  Austral\WebsiteBundle\Bridge\Admin\SocialNetworkAdmin:
+    arguments:
+      $authorizationChecker: '@security.authorization_checker'
+      $fileLinkGenerator:    '@austral.entity_file.link.generator'
+      $graphicItemPicto:     '@?Austral\WebsiteBundle\Bridge\GraphicItems\GraphicItemPicto'
+    tags:
+      - { name: austral.admin }
+
   ##### Listeners: button "Create a page" of the dashboard, choice of the template, variables of the wysiwyg editors
   Austral\WebsiteBundle\Bridge\Admin\Listener\DashboardListener:
     arguments:
@@ -38,4 +47,18 @@ services:
       $configEntityManager: '@Austral\WebsiteBundle\EntityManager\ConfigEntityManager'
     tags:
       - { name: kernel.event_listener, event: austral.form.field.build, method: buildField }
+      - { name: kernel.reset, method: reset }
+
+  ##### Pages in the selector of the internal links of content-block-bundle (one group by site, as a tree), before the
+  ##### flat list of the target "Page" (TargetLinkSelectorProvider, priority 0)
+  Austral\WebsiteBundle\Bridge\Admin\PageLinkSelectorProvider:
+    arguments:
+      $pageEntityManager: '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
+      $pageDomainIds:     '@Austral\WebsiteBundle\Page\PageDomainIds'
+      $domainsManagement: '@Austral\DomainBundle\Services\DomainsManagement'
+      $targets:           '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $linkResolver:      '@Austral\Contracts\Link\LinkResolverInterface'
+      $translator:        '@?translator'
+    tags:
+      - { name: austral_content_block.link_selector_provider, priority: 10 }
       - { name: kernel.reset, method: reset }

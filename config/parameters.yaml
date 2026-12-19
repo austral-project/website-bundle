@@ -6,6 +6,8 @@ parameters:
   austral.entity.config_value_by_domain.class:                              App\Entity\Austral\WebsiteBundle\ConfigValueByDomain
   austral.entity.page.class:                                                App\Entity\Austral\WebsiteBundle\Page
   austral.entity.page_translate.class:                                      App\Entity\Austral\WebsiteBundle\PageTranslate
+  austral.entity.social_network.class:                                      App\Entity\Austral\WebsiteBundle\SocialNetwork
+  austral.entity.social_network_translate.class:                            App\Entity\Austral\WebsiteBundle\SocialNetworkTranslate
 
 ##### Doctrine Resolve target Entities
   austral.resolve_target_entities.website:
@@ -14,3 +16,5 @@ parameters:
     Austral\WebsiteBundle\Entity\Interfaces\ConfigValueByDomainInterface:   "%austral.entity.config_value_by_domain.class%"
     Austral\WebsiteBundle\Entity\Interfaces\PageInterface:                  "%austral.entity.page.class%"
     Austral\WebsiteBundle\Entity\Interfaces\PageTranslateInterface:         "%austral.entity.page_translate.class%"
+    Austral\WebsiteBundle\Entity\Interfaces\SocialNetworkInterface:         "%austral.entity.social_network.class%"
+    Austral\WebsiteBundle\Entity\Interfaces\SocialNetworkTranslateInterface: "%austral.entity.social_network_translate.class%"

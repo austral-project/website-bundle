@@ -13,10 +13,9 @@ declare(strict_types=1);
 
 namespace Austral\WebsiteBundle\Repository;
 
-use Austral\DomainBundle\Services\DomainsManagement;
-use Austral\EntityBundle\ORM\AustralQueryBuilder;
 use Austral\EntityBundle\Repository\EntityRepository;
 use Austral\WebsiteBundle\Entity\Interfaces\PageInterface;
+use Austral\WebsiteBundle\Repository\Traits\FilterByDomainQueryTrait;
 use Doctrine\ORM\NonUniqueResultException;
 
 /**
@@ -31,6 +30,8 @@ use Doctrine\ORM\NonUniqueResultException;
  */
 class PageRepository extends EntityRepository
 {
+  use FilterByDomainQueryTrait;
+
   /**
    * Escape character of the patterns LIKE ("!": the same on MySQL, PostgreSQL and SQLite, unlike "\").
    */
@@ -84,11 +85,12 @@ class PageRepository extends EntityRepository
    * retrieveHomepage
    * The homepage of a domain (the page isHomepage of the domain), with its translations.
    *
-   * @param list<string>|null $domainIds Domains of the page (PageDomainIds), null: whatever its domain
+   * @param list<string>|null $domainIds   Domains of the page (PageDomainIds), null: whatever its domain
+   * @param list<string>      $excludedIds Pages not read (pages moved to the domain)
    *
    * @return PageInterface|null
    */
-  public function retrieveHomepage(?array $domainIds): ?PageInterface
+  public function retrieveHomepage(?array $domainIds, array $excludedIds = []): ?PageInterface
   {
     $queryBuilder = $this->createQueryBuilder('root')
       ->leftJoin('root.translates', 'translates')->addSelect('translates')
@@ -96,6 +98,10 @@ class PageRepository extends EntityRepository
       ->setParameter('isHomepage', true)
       ->orderBy('root.position', 'ASC');
     $this->filterByDomain($queryBuilder, $domainIds);
+    if ([] !== $excludedIds)
+    {
+      $queryBuilder->andWhere('root.id NOT IN (:excludedIds)')->setParameter('excludedIds', $excludedIds);
+    }
     $pages = $queryBuilder->getQuery()->getResult();
     $page = \is_array($pages) ? reset($pages) : null;
 
@@ -107,17 +113,22 @@ class PageRepository extends EntityRepository
    * The keys of the pages of a domain starting with a key (its "%" and "_" are not wildcards).
    *
    * @param string            $keyname
-   * @param list<string>|null $domainIds Domains of the pages (PageDomainIds), null: whatever their domain
+   * @param list<string>|null $domainIds   Domains of the pages (PageDomainIds), null: whatever their domain
+   * @param list<string>      $excludedIds Pages whose key is not read (pages moved to the domain with their key)
    *
    * @return list<string>
    */
-  public function selectKeynamesLike(string $keyname, ?array $domainIds): array
+  public function selectKeynamesLike(string $keyname, ?array $domainIds, array $excludedIds = []): array
   {
     $queryBuilder = $this->createQueryBuilder('root')
       ->select('root.keyname')
       ->where("root.keyname LIKE :keyname ESCAPE '".self::LIKE_ESCAPE."'")
       ->setParameter('keyname', str_replace([self::LIKE_ESCAPE, '%', '_'], [self::LIKE_ESCAPE.self::LIKE_ESCAPE, self::LIKE_ESCAPE.'%', self::LIKE_ESCAPE.'_'], $keyname).'%');
     $this->filterByDomain($queryBuilder, $domainIds);
+    if ([] !== $excludedIds)
+    {
+      $queryBuilder->andWhere('root.id NOT IN (:excludedIds)')->setParameter('excludedIds', $excludedIds);
+    }
     $keynames = [];
     foreach ($queryBuilder->getQuery()->getScalarResult() as $row)
     {
@@ -156,25 +167,23 @@ class PageRepository extends EntityRepository
   }
 
   /**
-   * filterByDomain
-   * The pages whose domainId is one of the values; the pages without domain (NULL) when "master" is one of them.
+   * selectForLinks
+   * The pages of the domains with their translations and their parent, by position (selector of the internal links of
+   * content-block-bundle).
    *
-   * @param AustralQueryBuilder<PageInterface> $queryBuilder
-   * @param list<string>|null                  $domainIds    null: no filter
+   * @param list<string>|null $domainIds null: every page
    *
-   * @return void
+   * @return list<PageInterface>
    */
-  private function filterByDomain(AustralQueryBuilder $queryBuilder, ?array $domainIds): void
+  public function selectForLinks(?array $domainIds): array
   {
-    if (null === $domainIds)
-    {
-      return;
-    }
-    $condition = 'root.domainId IN (:domainIds)';
-    if (\in_array(DomainsManagement::DOMAIN_ID_MASTER, $domainIds, true))
-    {
-      $condition = "({$condition} OR root.domainId IS NULL)";
-    }
-    $queryBuilder->andWhere($condition)->setParameter('domainIds', $domainIds);
+    $queryBuilder = $this->createQueryBuilder('root')
+      ->leftJoin('root.translates', 'translates')->addSelect('translates')
+      ->leftJoin('root.parent', 'parent')->addSelect('parent')
+      ->orderBy('root.position', 'ASC');
+    $this->filterByDomain($queryBuilder, $domainIds);
+    $pages = $queryBuilder->getQuery()->getResult();
+
+    return array_values(array_filter(\is_array($pages) ? $pages : [], static fn (mixed $page): bool => $page instanceof PageInterface));
   }
 }

@@ -29,6 +29,7 @@
     "security": "https://github.com/austral-project/.github/blob/master/SECURITY.md"
   },
   "require": {
+    "ext-mbstring": "*",
     "php": ">=8.4 <9.0",
     "austral/content-block-bundle": "^4.0",
     "austral/contracts": "^4.0",
@@ -68,6 +69,7 @@
     "austral/design-bundle": "^4.0",
     "austral/filter-bundle": "^4.0",
     "austral/form-bundle": "^4.0",
+    "austral/graphic-items-bundle": "^4.0",
     "austral/list-bundle": "^4.0",
     "friendsofphp/php-cs-fixer": "^3.64",
     "phpstan/phpstan": "^2.0",
@@ -82,8 +84,9 @@
     "symfony/twig-bundle": "^7.4"
   },
   "suggest": {
-    "austral/admin-bundle": "The modules of the pages and of the variables, the button \"Create a page\" of the dashboard, the choice of the template of the pages (src/Bridge/Admin)",
-    "austral/form-bundle": "The variables of the website in the wysiwyg editors of the admin (src/Bridge/Admin)"
+    "austral/admin-bundle": "The modules of the pages, of the variables and of the social networks, the button \"Create a page\" of the dashboard, the choice of the template of the pages (src/Bridge/Admin)",
+    "austral/form-bundle": "The variables of the website in the wysiwyg editors of the admin (src/Bridge/Admin)",
+    "austral/graphic-items-bundle": "The picto of the library of graphic-items-bundle of the social networks in their admin (src/Bridge/GraphicItems)"
   },
   "autoload": {
     "psr-4": {

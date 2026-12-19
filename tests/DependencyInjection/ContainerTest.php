@@ -17,6 +17,7 @@ use Austral\AdminBundle\DependencyInjection\AustralAdminExtension;
 use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\AdminBundle\Security\ModuleAccess;
+use Austral\ContentBlockBundle\Target\ContentBlockTargets;
 use Austral\Contracts\Link\LinkResolverInterface;
 use Austral\DomainBundle\Services\DomainRedirectResolver;
 use Austral\DomainBundle\Services\DomainsManagement;
@@ -28,6 +29,7 @@ use Austral\SeoBundle\Event\TreePageParentEvent;
 use Austral\SeoBundle\Index\UrlIndex;
 use Austral\SeoBundle\Protection\ProtectionChecker;
 use Austral\SeoBundle\Routing\UrlResolver;
+use Austral\SeoBundle\Seo\SocialProfileProviderInterface;
 use Austral\ToolsBundle\Services\Debug;
 use Austral\WebsiteBundle\AustralWebsiteBundle;
 use Austral\WebsiteBundle\Bridge\Admin\ConfigAdmin;
@@ -35,6 +37,9 @@ use Austral\WebsiteBundle\Bridge\Admin\Listener\DashboardListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\TemplateFormListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\WysiwygVariablesListener;
 use Austral\WebsiteBundle\Bridge\Admin\PageAdmin;
+use Austral\WebsiteBundle\Bridge\Admin\PageLinkSelectorProvider;
+use Austral\WebsiteBundle\Bridge\Admin\SocialNetworkAdmin;
+use Austral\WebsiteBundle\Bridge\GraphicItems\GraphicItemPicto;
 use Austral\WebsiteBundle\Config\ConfigVariable;
 use Austral\WebsiteBundle\Config\ConfigVariableReplacer;
 use Austral\WebsiteBundle\Configuration\WebsiteConfiguration;
@@ -46,8 +51,11 @@ use Austral\WebsiteBundle\Entity\Interfaces\ConfigTranslateInterface;
 use Austral\WebsiteBundle\Entity\Interfaces\ConfigValueByDomainInterface;
 use Austral\WebsiteBundle\Entity\Interfaces\PageInterface;
 use Austral\WebsiteBundle\Entity\Interfaces\PageTranslateInterface;
+use Austral\WebsiteBundle\Entity\Interfaces\SocialNetworkInterface;
+use Austral\WebsiteBundle\Entity\Interfaces\SocialNetworkTranslateInterface;
 use Austral\WebsiteBundle\EntityManager\ConfigEntityManager;
 use Austral\WebsiteBundle\EntityManager\PageEntityManager;
+use Austral\WebsiteBundle\EntityManager\SocialNetworkEntityManager;
 use Austral\WebsiteBundle\Error\ErrorPageRenderer;
 use Austral\WebsiteBundle\Event\WebsiteHttpEvent;
 use Austral\WebsiteBundle\EventSubscriber\WebsiteHttpEventSubscriber;
@@ -56,19 +64,26 @@ use Austral\WebsiteBundle\Handler\WebsiteHandler;
 use Austral\WebsiteBundle\Handler\WebsiteHandlerInterface;
 use Austral\WebsiteBundle\Listener\ConfigVariableResponseListener;
 use Austral\WebsiteBundle\Listener\ErrorPageListener;
+use Austral\WebsiteBundle\Listener\PageDomainReassignListener;
 use Austral\WebsiteBundle\Listener\PageDuplicateListener;
 use Austral\WebsiteBundle\Listener\TreePageParentListener;
 use Austral\WebsiteBundle\Page\PageDomainIds;
+use Austral\WebsiteBundle\Page\PageKeynames;
 use Austral\WebsiteBundle\Page\PageParentResolver;
 use Austral\WebsiteBundle\Request\WebsiteRequestProcessor;
+use Austral\WebsiteBundle\SocialNetwork\SocialNetworks;
 use Austral\WebsiteBundle\Template\TemplateParameters;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Config;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\ConfigTranslate;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\ConfigValueByDomain;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Page;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\PageTranslate;
+use Austral\WebsiteBundle\Tests\Fixtures\Entity\SocialNetwork;
+use Austral\WebsiteBundle\Tests\Fixtures\Entity\SocialNetworkTranslate;
 use Austral\WebsiteBundle\Tests\Fixtures\FrozenClock;
 use Austral\WebsiteBundle\Tests\Fixtures\Handler\ShopHandler;
+use Austral\WebsiteBundle\Twig\WebsiteExtension;
+use Austral\WebsiteBundle\Twig\WebsiteRuntime;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Events;
 use Doctrine\ORM\Tools\ResolveTargetEntityListener;
@@ -78,6 +93,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
@@ -92,7 +108,8 @@ use Twig\Environment;
 /**
  * The services are defined explicitly: a missing or misnamed argument only shows up when the container is compiled or
  * the service is created. This test loads the extension, compiles the container and creates every service of the
- * bundle, without admin-bundle and with the bridge of admin-bundle; the services of the other bundles (domain-bundle,
+ * bundle, without admin-bundle, with the bridge of admin-bundle and with the bridges of admin-bundle and
+ * graphic-items-bundle; the services of the other bundles (domain-bundle,
  * seo-bundle, entity-file-bundle, Doctrine, the router, Twig, the security) are set after the compilation.
  */
 #[CoversClass(AustralWebsiteExtension::class)]
@@ -101,6 +118,8 @@ use Twig\Environment;
 final class ContainerTest extends TestCase
 {
   private const string ADMIN_BUNDLE = 'Austral\\AdminBundle\\AustralAdminBundle';
+
+  private const string GRAPHIC_ITEMS_BUNDLE = 'Austral\\GraphicItemsBundle\\AustralGraphicItemsBundle';
 
   private const string RESOLVE_TARGET_ENTITY = 'doctrine.orm.listeners.resolve_target_entity';
 
@@ -133,6 +152,7 @@ final class ContainerTest extends TestCase
    */
   private const array ADMIN_SERVICES = [
     'austral.admin.module_registry' => ModuleRegistry::class,
+    ContentBlockTargets::class => ContentBlockTargets::class,
     ModuleAccess::class => ModuleAccess::class,
     'austral.admin.url_generator' => AdminUrlGenerator::class,
   ];
@@ -143,21 +163,31 @@ final class ContainerTest extends TestCase
   private const array PUBLIC_ALIASES = [
     'austral.entity_manager.config' => ConfigEntityManager::class,
     'austral.entity_manager.page' => PageEntityManager::class,
+    'austral.entity_manager.social_network' => SocialNetworkEntityManager::class,
     'austral.website.config' => WebsiteConfiguration::class,
     'austral.website.config_variable' => ConfigVariable::class,
+    'austral.website.social_networks' => SocialNetworks::class,
     'austral.website.template' => TemplateParameters::class,
   ];
 
   /**
-   * @return iterable<string, array{class-string, bool}>
+   * Private aliases of the interfaces of the other bundles implemented by the bundle: the social profiles of
+   * seo-bundle.
+   */
+  private const array PRIVATE_ALIASES = [
+    SocialProfileProviderInterface::class => SocialNetworks::class,
+  ];
+
+  /**
+   * @return iterable<string, array{class-string, bool, bool}>
    */
   public static function serviceIds(): iterable
   {
-    foreach ([false, true] as $withAdmin)
+    foreach ([[false, false], [true, false], [true, true]] as [$withAdmin, $withGraphicItems])
     {
-      foreach (self::bundleServices($withAdmin) as $class)
+      foreach (self::bundleServices($withAdmin, $withGraphicItems) as $class)
       {
-        yield ($withAdmin ? 'with admin: ' : '').$class => [$class, $withAdmin];
+        yield ($withAdmin ? 'with admin: ' : '').($withGraphicItems ? 'with graphic-items: ' : '').$class => [$class, $withAdmin, $withGraphicItems];
       }
     }
   }
@@ -166,17 +196,17 @@ final class ContainerTest extends TestCase
    * @param class-string $class
    */
   #[DataProvider('serviceIds')]
-  public function testEveryServiceCanBeCreated(string $class, bool $withAdmin): void
+  public function testEveryServiceCanBeCreated(string $class, bool $withAdmin, bool $withGraphicItems): void
   {
-    self::assertInstanceOf($class, $this->compiledContainer(withAdmin: $withAdmin)->get($class));
+    self::assertInstanceOf($class, $this->compiledContainer(withAdmin: $withAdmin, withGraphicItems: $withGraphicItems)->get($class));
   }
 
   public function testTheBundleDefinesNoOtherService(): void
   {
-    foreach ([false, true] as $withAdmin)
+    foreach ([[false, false], [true, false], [true, true], [false, true]] as [$withAdmin, $withGraphicItems])
     {
       $ids = [];
-      foreach (self::loadExtension(withAdmin: $withAdmin)->getDefinitions() as $id => $definition)
+      foreach (self::loadExtension(withAdmin: $withAdmin, withGraphicItems: $withGraphicItems)->getDefinitions() as $id => $definition)
       {
         if (str_starts_with($id, 'Austral\\WebsiteBundle\\'))
         {
@@ -185,10 +215,10 @@ final class ContainerTest extends TestCase
       }
       sort($ids);
 
-      $expected = self::bundleServices($withAdmin);
+      $expected = self::bundleServices($withAdmin, $withGraphicItems);
       sort($expected);
 
-      self::assertSame($expected, $ids);
+      self::assertSame($expected, $ids, ($withAdmin ? 'with admin' : 'without admin').', '.($withGraphicItems ? 'with graphic-items' : 'without graphic-items'));
     }
   }
 
@@ -203,6 +233,75 @@ final class ContainerTest extends TestCase
     $withAdmin = self::loadExtension(withAdmin: true);
     self::assertTrue($withAdmin->getDefinition(PageAdmin::class)->hasTag('austral.admin'));
     self::assertTrue($withAdmin->getDefinition(ConfigAdmin::class)->hasTag('austral.admin'));
+    self::assertTrue($withAdmin->getDefinition(SocialNetworkAdmin::class)->hasTag('austral.admin'));
+  }
+
+  /**
+   * The picto of graphic-items-bundle of the social networks: its bridge is loaded only with admin-bundle and
+   * graphic-items-bundle, and given to SocialNetworkAdmin when it exists (optional argument).
+   */
+  public function testTheBridgeOfGraphicItemsIsLoadedOnlyWithAdminAndGraphicItems(): void
+  {
+    self::assertFalse(self::loadExtension()->hasDefinition(GraphicItemPicto::class), 'Without admin-bundle nor graphic-items-bundle.');
+    self::assertFalse(self::loadExtension(withGraphicItems: true)->hasDefinition(GraphicItemPicto::class), 'Without admin-bundle.');
+    self::assertFalse(self::loadExtension(withAdmin: true)->hasDefinition(GraphicItemPicto::class), 'Without graphic-items-bundle.');
+    self::assertTrue(self::loadExtension(withAdmin: true, withGraphicItems: true)->hasDefinition(GraphicItemPicto::class));
+
+    $argument = self::loadExtension(withAdmin: true)->getDefinition(SocialNetworkAdmin::class)->getArgument('$graphicItemPicto');
+    self::assertInstanceOf(Reference::class, $argument);
+    self::assertSame(GraphicItemPicto::class, (string) $argument);
+    self::assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $argument->getInvalidBehavior());
+
+    $withoutGraphicItems = $this->compiledContainer(withAdmin: true);
+    self::assertNull(self::property($withoutGraphicItems->get(SocialNetworkAdmin::class), 'graphicItemPicto'));
+    $withGraphicItems = $this->compiledContainer(withAdmin: true, withGraphicItems: true);
+    self::assertInstanceOf(GraphicItemPicto::class, self::property($withGraphicItems->get(SocialNetworkAdmin::class), 'graphicItemPicto'));
+  }
+
+  /**
+   * The social networks: the provider of the social profiles of seo-bundle (private alias of its interface), the
+   * function austral_social_networks() of Twig (extension and runtime), the services they need.
+   */
+  public function testTheSocialNetworks(): void
+  {
+    $container = self::loadExtension();
+
+    self::assertSame(SocialNetworks::class, (string) $container->getAlias(SocialProfileProviderInterface::class));
+    self::assertFalse($container->getAlias(SocialProfileProviderInterface::class)->isPublic());
+    self::assertSame([[]], $container->getDefinition(WebsiteExtension::class)->getTag('twig.extension'));
+    self::assertSame([[]], $container->getDefinition(WebsiteRuntime::class)->getTag('twig.runtime'));
+    $definition = $container->getDefinition(SocialNetworks::class);
+    self::assertEquals(new Reference(SocialNetworkEntityManager::class), $definition->getArgument('$socialNetworkEntityManager'));
+    self::assertEquals(new Reference(UrlContextProviderInterface::class), $definition->getArgument('$urlContextProvider'));
+    self::assertEquals(new Reference(PageDomainIds::class), $definition->getArgument('$pageDomainIds'));
+    self::assertEquals(new Reference(DomainsManagement::class), $definition->getArgument('$domainsManagement'));
+    $runtime = $container->getDefinition(WebsiteRuntime::class);
+    self::assertEquals(new Reference(SocialNetworks::class), $runtime->getArgument('$socialNetworks'));
+    self::assertEquals(new Reference('austral.entity_file.link.generator'), $runtime->getArgument('$fileLinkGenerator'));
+    $entityManager = $container->getDefinition(SocialNetworkEntityManager::class);
+    self::assertSame('%austral.entity.social_network.class%', $entityManager->getArgument('$class'));
+    self::assertSame('%kernel.default_locale%', $entityManager->getArgument('$defaultLanguage'));
+
+    // The alias is private: made public here only, to be read from the compiled container
+    $container->getAlias(SocialProfileProviderInterface::class)->setPublic(true);
+    $this->compile($container, true);
+    self::assertSame($container->get(SocialNetworks::class), $container->get(SocialProfileProviderInterface::class));
+  }
+
+  /**
+   * The rule of the uploads of the pictos of the social networks and their cropper, merged by entity-file-bundle.
+   */
+  public function testTheUploadsAndTheCropperOfThePictos(): void
+  {
+    $container = self::loadExtension();
+
+    $uploads = $container->getParameter('austral_entity_file.uploads.website_bundle');
+    self::assertIsArray($uploads);
+    self::assertArrayHasKey('page_image', $uploads);
+    self::assertSame('2M', $uploads['social_network_picto']['size']['max'] ?? null);
+    $croppers = $container->getParameter('austral_entity_file.cropper.website_bundle');
+    self::assertIsArray($croppers);
+    self::assertArrayHasKey('social_network_picto', $croppers);
   }
 
   /**
@@ -211,7 +310,7 @@ final class ContainerTest extends TestCase
    */
   public function testOnlyTheDocumentedAliasesArePublic(): void
   {
-    $container = self::loadExtension(withAdmin: true);
+    $container = self::loadExtension(withAdmin: true, withGraphicItems: true);
 
     foreach ($container->getDefinitions() as $id => $definition)
     {
@@ -222,17 +321,26 @@ final class ContainerTest extends TestCase
     }
 
     $aliases = [];
+    $privateAliases = [];
     foreach ($container->getAliases() as $id => $alias)
     {
       if (str_starts_with((string) $alias, 'Austral\\WebsiteBundle\\'))
       {
-        self::assertTrue($alias->isPublic(), \sprintf('The alias "%s" must be public.', $id));
-        $aliases[$id] = (string) $alias;
+        if ($alias->isPublic())
+        {
+          $aliases[$id] = (string) $alias;
+        }
+        else
+        {
+          $privateAliases[$id] = (string) $alias;
+        }
       }
     }
     ksort($aliases);
+    ksort($privateAliases);
 
     self::assertSame(self::PUBLIC_ALIASES, $aliases);
+    self::assertSame(self::PRIVATE_ALIASES, $privateAliases, 'Only the aliases of the interfaces of the other bundles are private.');
   }
 
   public function testThePublicAliasesCanBeFetched(): void
@@ -251,7 +359,7 @@ final class ContainerTest extends TestCase
   {
     $container = self::loadExtension(withAdmin: true);
 
-    foreach ([ConfigVariable::class, WebsiteHandler::class, TemplateParameters::class, TreePageParentListener::class, WysiwygVariablesListener::class] as $class)
+    foreach ([ConfigVariable::class, WebsiteHandler::class, TemplateParameters::class, TreePageParentListener::class, WysiwygVariablesListener::class, PageLinkSelectorProvider::class, SocialNetworks::class] as $class)
     {
       self::assertSame([['method' => 'reset']], $container->getDefinition($class)->getTag('kernel.reset'), $class);
     }
@@ -283,6 +391,14 @@ final class ContainerTest extends TestCase
       $container->getDefinition(PageDuplicateListener::class)->getTag('kernel.event_listener')
     );
     self::assertSame(
+      [
+        ['event' => 'austral.domain.unattached', 'method' => 'onUnattached'],
+        ['event' => 'austral.domain.reassign', 'method' => 'onReassign'],
+        ['event' => 'austral.domain.reassign.apply', 'method' => 'onReassignApply'],
+      ],
+      $container->getDefinition(PageDomainReassignListener::class)->getTag('kernel.event_listener')
+    );
+    self::assertSame(
       [['event' => 'austral.admin.dashboard', 'method' => 'dashboard']],
       $container->getDefinition(DashboardListener::class)->getTag('kernel.event_listener')
     );
@@ -294,6 +410,38 @@ final class ContainerTest extends TestCase
       [['event' => 'austral.form.field.build', 'method' => 'buildField']],
       $container->getDefinition(WysiwygVariablesListener::class)->getTag('kernel.event_listener')
     );
+    self::assertSame(
+      [['priority' => PageLinkSelectorProvider::PRIORITY]],
+      $container->getDefinition(PageLinkSelectorProvider::class)->getTag('austral_content_block.link_selector_provider')
+    );
+  }
+
+  /**
+   * The keys of the pages unique in their domain (PageKeynames), shared by the copy of a page and the page "Elements to
+   * attach" of domain-bundle (PageDomainReassignListener, loaded without admin-bundle: the events are dispatched by
+   * domain-bundle).
+   */
+  public function testThePageKeysAndTheReassignmentOfThePages(): void
+  {
+    $container = self::loadExtension();
+
+    $keynames = $container->getDefinition(PageKeynames::class);
+    self::assertFalse($keynames->isPublic());
+    self::assertEquals(new Reference(PageEntityManager::class), $keynames->getArgument('$pageEntityManager'));
+    self::assertEquals(new Reference(PageKeynames::class), $container->getDefinition(PageDuplicateListener::class)->getArgument('$pageKeynames'));
+
+    $listener = $container->getDefinition(PageDomainReassignListener::class);
+    self::assertFalse($listener->isPublic());
+    self::assertEquals(new Reference(PageEntityManager::class), $listener->getArgument('$pageEntityManager'));
+    self::assertEquals(new Reference(PageDomainIds::class), $listener->getArgument('$pageDomainIds'));
+    self::assertEquals(new Reference(PageKeynames::class), $listener->getArgument('$pageKeynames'));
+    self::assertEquals(new Reference(DomainsManagement::class), $listener->getArgument('$domainsManagement'));
+    self::assertFalse($listener->hasTag('kernel.reset'), 'No state.');
+
+    $compiled = $this->compiledContainer();
+    $keynamesService = $compiled->get(PageKeynames::class);
+    self::assertSame($keynamesService, self::property($compiled->get(PageDuplicateListener::class), 'pageKeynames'));
+    self::assertSame($keynamesService, self::property($compiled->get(PageDomainReassignListener::class), 'pageKeynames'));
   }
 
   /**
@@ -318,6 +466,14 @@ final class ContainerTest extends TestCase
     self::assertSame('austral.entity_manager.config', $modules['config']['children']['config']['entity_manager']);
     self::assertSame('config', $modules['config']['children']['config']['route']);
     self::assertArrayNotHasKey('tracking', $modules['config']['children']);
+    // The module "config_social/social_network" of social-network-bundle 3.1, same route (so same roles)
+    $socialNetwork = $modules['config']['children']['social_network'] ?? null;
+    self::assertIsArray($socialNetwork);
+    self::assertSame(SocialNetworkAdmin::class, $socialNetwork['class']);
+    self::assertSame('austral.entity_manager.social_network', $socialNetwork['entity_manager']);
+    self::assertSame('social-network', $socialNetwork['route']);
+    self::assertSame('male_c', $socialNetwork['translate']);
+    self::assertTrue($socialNetwork['sortable']);
   }
 
   public function testTheInterfacesAreResolvedToTheEntitiesOfTheApplication(): void
@@ -330,6 +486,8 @@ final class ContainerTest extends TestCase
       ['addResolveTargetEntity', [ConfigValueByDomainInterface::class, ConfigValueByDomain::class, []]],
       ['addResolveTargetEntity', [PageInterface::class, Page::class, []]],
       ['addResolveTargetEntity', [PageTranslateInterface::class, PageTranslate::class, []]],
+      ['addResolveTargetEntity', [SocialNetworkInterface::class, SocialNetwork::class, []]],
+      ['addResolveTargetEntity', [SocialNetworkTranslateInterface::class, SocialNetworkTranslate::class, []]],
     ], $definition->getMethodCalls());
     self::assertSame(
       [Events::loadClassMetadata, Events::onClassMetadataNotFound],
@@ -476,13 +634,14 @@ final class ContainerTest extends TestCase
   /**
    * @return list<class-string>
    */
-  private static function bundleServices(bool $withAdmin): array
+  private static function bundleServices(bool $withAdmin, bool $withGraphicItems = false): array
   {
     $services = [
       WebsiteConfiguration::class,
       PageEntityManager::class,
       ConfigEntityManager::class,
       PageDomainIds::class,
+      PageKeynames::class,
       PageParentResolver::class,
       ConfigVariable::class,
       ConfigVariableReplacer::class,
@@ -496,11 +655,20 @@ final class ContainerTest extends TestCase
       ErrorPageListener::class,
       WebsiteController::class,
       TreePageParentListener::class,
+      PageDomainReassignListener::class,
       PageDuplicateListener::class,
+      SocialNetworkEntityManager::class,
+      SocialNetworks::class,
+      WebsiteExtension::class,
+      WebsiteRuntime::class,
     ];
     if ($withAdmin)
     {
-      array_push($services, PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class);
+      array_push($services, PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageLinkSelectorProvider::class, SocialNetworkAdmin::class);
+    }
+    if ($withAdmin && $withGraphicItems)
+    {
+      $services[] = GraphicItemPicto::class;
     }
 
     return $services;
@@ -549,12 +717,18 @@ final class ContainerTest extends TestCase
    * set after the compilation.
    *
    * @param list<array<string, mixed>> $configs
-   * @param bool                       $withSecurity Whether the application has the security (AuthorizationChecker)
+   * @param bool                       $withSecurity     Whether the application has the security (AuthorizationChecker)
+   * @param bool                       $withGraphicItems Whether graphic-items-bundle is enabled
    */
-  private static function loadExtension(array $configs = [], bool $withAdmin = false, bool $withLogger = true, bool $withSecurity = true): ContainerBuilder
+  private static function loadExtension(array $configs = [], bool $withAdmin = false, bool $withLogger = true, bool $withSecurity = true, bool $withGraphicItems = false): ContainerBuilder
   {
     $container = new ContainerBuilder();
-    $container->setParameter('kernel.bundles', $withAdmin ? ['AustralAdminBundle' => self::ADMIN_BUNDLE] : []);
+    $bundles = $withAdmin ? ['AustralAdminBundle' => self::ADMIN_BUNDLE] : [];
+    if ($withGraphicItems)
+    {
+      $bundles['AustralGraphicItemsBundle'] = self::GRAPHIC_ITEMS_BUNDLE;
+    }
+    $container->setParameter('kernel.bundles', $bundles);
     $container->setParameter('kernel.default_locale', 'en');
     $container->setParameter('kernel.environment', 'test');
     $container->setDefinition('event_dispatcher', new Definition(EventDispatcher::class));
@@ -588,6 +762,8 @@ final class ContainerTest extends TestCase
     $container->setParameter('austral.entity.config.class', Config::class);
     $container->setParameter('austral.entity.config_translate.class', ConfigTranslate::class);
     $container->setParameter('austral.entity.config_value_by_domain.class', ConfigValueByDomain::class);
+    $container->setParameter('austral.entity.social_network.class', SocialNetwork::class);
+    $container->setParameter('austral.entity.social_network_translate.class', SocialNetworkTranslate::class);
 
     return $container;
   }
@@ -595,9 +771,9 @@ final class ContainerTest extends TestCase
   /**
    * @param list<array<string, mixed>> $configs
    */
-  private function compiledContainer(array $configs = [], bool $withAdmin = false, bool $publicServices = true, bool $withLogger = true, bool $withSecurity = true): ContainerBuilder
+  private function compiledContainer(array $configs = [], bool $withAdmin = false, bool $publicServices = true, bool $withLogger = true, bool $withSecurity = true, bool $withGraphicItems = false): ContainerBuilder
   {
-    $container = self::loadExtension($configs, $withAdmin, $withLogger, $withSecurity);
+    $container = self::loadExtension($configs, $withAdmin, $withLogger, $withSecurity, $withGraphicItems);
     $this->compile($container, $publicServices);
 
     return $container;

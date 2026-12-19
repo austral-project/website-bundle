@@ -12,6 +12,7 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- `Bridge\Admin\PageLinkSelectorProvider` (tag `austral_content_block.link_selector_provider`, priority 10): the pages in the selector of the internal links of content-block-bundle, one group by site, as a tree, with their URL and a search on their name. `PageRepository::selectForLinks()`.
 - `Request\WebsiteRequestProcessor`: the request of the website is prepared outside of the event subscriber, on the
   main request only, before `kernel.controller`: redirection of the domain (`DomainRedirectResolver` of domain-bundle),
   URL of the path (`UrlResolver` of seo-bundle), redirections of seo-bundle (destination checked again, 410 shown by
@@ -39,20 +40,53 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
   (`TreePageParentEvent`) from the pages listing its class in `entityExtends`; `Page\PageParentResolver` gives the
   `pageParent` of the object shown.
 - `Listener\PageDuplicateListener`: the copy of a page into another domain gets the homepage of this domain as
-  parent, and its key stays unique in its domain (`-2`, `-3`...).
+  parent, and its key stays unique in its domain (`-2`, `-3`...); a copy into every domain (`for-all-domains`) gets a
+  key free in every site.
+- `Page\PageKeynames`: `unique(keyname, ?domainIds, &reserved, excludedIds)`, a key free in the domains given (the key
+  itself, else `<key>-2`, `<key>-3`...; `null`: whatever the domain), shared by `PageDuplicateListener` and
+  `PageDomainReassignListener`.
+- `Listener\PageDomainReassignListener`: the pages in the page "Unattached elements" of domain-bundle (events
+  `austral.domain.unattached`, `austral.domain.reassign` and `austral.domain.reassign.apply`). A page and its
+  sub-pages stay in the same site: only the roots of the branches are listed, and the sub-pages not attached to a
+  domain go with their page. The reassignment is refused, and nothing is changed, when a page is under a page of
+  another site or under a page not attached to a domain that is not chosen, when an attached sub-page is in another
+  site, when a homepage goes to every domain, or when a second homepage would go to the domain. Then, only without
+  refusal, a key already used in the domain chosen (in every site for `for-all-domains`) is renamed `<key>-2`,
+  `<key>-3`... and the user is told.
 - Bridge with admin-bundle 4 (`src/Bridge/Admin/`, loaded only when admin-bundle is enabled): modules `page` and
   `config/config` with the FormMapper of form-bundle, button "Create a page" of the dashboard
   (`Bridge\Admin\Listener\DashboardListener`), choice of the template of the objects using `EntityTemplateTrait`
   (`TemplateFormListener`), variables of the website in the `WysiwygField` that accept them
   (`WysiwygVariablesListener`).
-- Repositories: `PageRepository::retrieveHomepage()`, `selectKeynamesLike()`, `selectByKeynames()`;
+- Repositories: `PageRepository::retrieveHomepage(?array $domainIds, array $excludedIds = [])`,
+  `selectKeynamesLike(string $keyname, ?array $domainIds, array $excludedIds = [])` (the pages of `$excludedIds` are
+  not read), `selectByKeynames()`;
   `ConfigRepository::selectAllWithValues()`, `selectVariablesDefinition()`.
 - Translations of the bundle (English and French), template `@AustralWebsite/page/page.html.twig` (empty default
   template).
+- **BREAKING** The social networks of social-network-bundle 3.1, which is not ported to 4.0, are in website-bundle: a
+  project using social-network-bundle removes it and moves its entities (see UPGRADE-4.0). Entities `SocialNetwork`
+  and `SocialNetworkTranslate` (mapped superclasses, same tables `austral_social_network` and
+  `austral_social_network_translate` and same columns as 3.1), their interfaces, `SocialNetworkRepository::selectActive()`,
+  `SocialNetworkEntityManager` (`austral.entity_manager.social_network`), the upload rule and the cropper
+  `social_network_picto`, and the skeletons `App\Entity\Austral\WebsiteBundle\SocialNetwork` and
+  `SocialNetworkTranslate` of the Flex recipe.
+- `SocialNetwork\SocialNetworks` (public alias `austral.website.social_networks`): the active social networks of the
+  domain of a URL context and of all the domains, with their `http(s)` URL in the language of the context; an unknown
+  domain gives none. It implements `SocialProfileProviderInterface` of seo-bundle (`twitter:site`, JSON-LD
+  `Organization` of the homepage).
+- Twig function `austral_social_networks()` (`Twig\WebsiteExtension`, `Twig\WebsiteRuntime`), returning
+  `SocialNetwork\SocialNetworkView` objects (name, key, URL, pictos; URL of the uploaded picto generated on demand by
+  `getPictoUrl()`).
+- Admin module `config/social_network` (route `config/social-network` and roles `ROLE_CONFIG_SOCIAL_NETWORK...` of 3.1),
+  `Bridge\Admin\SocialNetworkAdmin`: the key is reserved to the root users (shown to every user in 3.1); the picto of
+  graphic-items-bundle only when it is installed (`Bridge\GraphicItems\GraphicItemPicto`; graphic-items-bundle is
+  suggested).
 - Tests of the bundle.
 
 ### Changed
 
+- **BREAKING** Admin: the alternative text and the name of the file of the image of a page (`imageAlt`, `imageReelname`) and of the picto of a social network (`pictoAlt`, `pictoReelname`) are in the modal of the editor of the file, added by entity-file-bundle (`altField` and `virtualNameField` of `#[UploadParameters]` of `PageTranslate::$image` and `SocialNetwork::$picto`) and shown in the modal of the upload field of design-bundle; `PageAdmin` and `SocialNetworkAdmin` no longer add these inputs next to the upload. Requires entity-file-bundle with `UploadParameters::$altField`
 - Admin: `isHomepage` of a page and `withDomain` of a configuration are `SwitcherField`s of form-bundle instead of `ChoiceField`s with `direction` `vertical` (removed from form-bundle): same choices, colors and rendering
 - Admin module `config/config`: CSV export only (XLSX needs `phpoffice/phpspreadsheet`, which the application does not require).
 - A redirection without destination (refused by seo-bundle when written) is a 404, never a redirection to the homepage.
@@ -94,6 +128,8 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 - **BREAKING** The admin bridge is written for admin-bundle 4: the modules are added by `prepend()`; the parameters
   `austral.admin.class.*` and `austral.admin.modules.website_bundle.*` are not kept.
 - The pages without domain (`domain_id` `NULL`, saved by 3.1) belong to the master domain.
+- The copy of a page into every domain (`for-all-domains`) compares its key to the pages of every site: it was compared
+  to the pages of every domain only, and could take the key of a page of a site.
 - The services that keep a state are reset between two requests (`kernel.reset`).
 
 ### Fixed

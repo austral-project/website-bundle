@@ -9,7 +9,9 @@
 #           config: { enabled: false }
 #
 # The keys and the routes of the 3.1 are kept, so the roles too: ROLE_PAGE, ROLE_PAGE_EDIT, ROLE_CONFIG_CONFIG...
-# The module "config/tracking" of the 3.1 is removed.
+# The module "config/tracking" of the 3.1 is removed. The module "config/social_network" replaces the module
+# "config_social/social_network" of social-network-bundle 3.1, with the same route (config/social-network), so the
+# same roles: ROLE_CONFIG_SOCIAL_NETWORK...
 austral_admin:
   modules:
     page:
@@ -39,3 +41,12 @@ austral_admin:
           entity_manager:         austral.entity_manager.config
           translate:              female_c
           downloadFormats:        [ csv ]
+        social_network:
+          name:                   Social Network
+          picto:                  austral-picto/activity
+          pictoTile:              network
+          route:                  social-network
+          class:                  Austral\WebsiteBundle\Bridge\Admin\SocialNetworkAdmin
+          entity_manager:         austral.entity_manager.social_network
+          translate:              male_c
+          sortable:               true

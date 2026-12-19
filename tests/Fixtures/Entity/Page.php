@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\WebsiteBundle\Tests\Fixtures\Entity;
 
+use Austral\ContentBlockBundle\Attribute\ContentBlockTarget;
 use Austral\WebsiteBundle\Entity\Page as BasePage;
 use Austral\WebsiteBundle\Repository\PageRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -25,6 +26,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'austral_website_page')]
 #[ORM\Entity(repositoryClass: PageRepository::class)]
 #[ORM\HasLifecycleCallbacks]
+#[ContentBlockTarget(label: 'pages.names.pagesManage.singular', object: true, link: true, orderBy: 'position')]
 class Page extends BasePage
 {
   /**

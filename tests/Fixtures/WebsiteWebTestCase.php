@@ -18,6 +18,7 @@ use Austral\SeoBundle\Entity\Interfaces\RedirectionInterface;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Domain;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Page;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Redirection;
+use Austral\WebsiteBundle\Tests\Fixtures\Entity\SocialNetwork;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\UrlParameter;
 use Austral\WebsiteBundle\Tests\Fixtures\Handler\TestWebsiteHandler;
 use Doctrine\ORM\EntityManagerInterface;
@@ -213,6 +214,42 @@ abstract class WebsiteWebTestCase extends WebTestCase
     $url->setStatus($status);
     $this->doctrine()->flush();
     $this->doctrine()->clear();
+  }
+
+  /**
+   * socialNetwork
+   * A social network saved, active by default, with its URL by language (one translation by language).
+   *
+   * @param string                $name
+   * @param array<string, string> $urls   URL by language
+   * @param array<string, mixed>  $values isActive, domainId, keyname, position, picto, pictoAlt, graphicItemIcon
+   *
+   * @return SocialNetwork
+   */
+  protected function socialNetwork(string $name, array $urls = [], array $values = []): SocialNetwork
+  {
+    $socialNetwork = new SocialNetwork();
+    $socialNetwork->setName($name);
+    $socialNetwork->setKeyname(\is_string($values['keyname'] ?? null) ? $values['keyname'] : $name);
+    $socialNetwork->setIsActive((bool) ($values['isActive'] ?? true));
+    $socialNetwork->setPosition(\is_int($values['position'] ?? null) ? $values['position'] : ++$this->position);
+    if (\array_key_exists('domainId', $values))
+    {
+      $socialNetwork->setDomainId(\is_string($values['domainId']) ? $values['domainId'] : null);
+    }
+    $socialNetwork->setPicto(\is_string($values['picto'] ?? null) ? $values['picto'] : null);
+    $socialNetwork->setPictoAlt(\is_string($values['pictoAlt'] ?? null) ? $values['pictoAlt'] : null);
+    $socialNetwork->setGraphicItemIcon(\is_string($values['graphicItemIcon'] ?? null) ? $values['graphicItemIcon'] : null);
+    foreach ($urls as $language => $url)
+    {
+      $socialNetwork->setCurrentLanguage($language);
+      $socialNetwork->createNewTranslateByLanguage();
+      $socialNetwork->setUrl($url);
+    }
+    $this->doctrine()->persist($socialNetwork);
+    $this->doctrine()->flush();
+
+    return $socialNetwork;
   }
 
   /**

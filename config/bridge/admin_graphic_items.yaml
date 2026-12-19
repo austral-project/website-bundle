@@ -1,0 +1,6 @@
+# Services of the bridges with admin-bundle AND graphic-items-bundle, loaded when both are enabled
+# (AustralWebsiteExtension): the picto of graphic-items-bundle of the social networks in their admin.
+services:
+
+  # Selector and column of the picto of a social network (SocialNetworkAdmin, optional argument $graphicItemPicto)
+  Austral\WebsiteBundle\Bridge\GraphicItems\GraphicItemPicto: ~

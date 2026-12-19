@@ -19,6 +19,7 @@ use Austral\WebsiteBundle\Entity\Interfaces\PageInterface;
 use Austral\WebsiteBundle\EntityManager\PageEntityManager;
 use Austral\WebsiteBundle\Listener\PageDuplicateListener;
 use Austral\WebsiteBundle\Page\PageDomainIds;
+use Austral\WebsiteBundle\Page\PageKeynames;
 use Austral\WebsiteBundle\Repository\PageRepository;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Article;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Domain;
@@ -32,6 +33,7 @@ use PHPUnit\Framework\TestCase;
  * domain.
  */
 #[CoversClass(PageDuplicateListener::class)]
+#[CoversClass(PageKeynames::class)]
 final class PageDuplicateListenerTest extends TestCase
 {
   /**
@@ -51,7 +53,7 @@ final class PageDuplicateListenerTest extends TestCase
     $copy = $this->page('about', self::MASTER, $parent);
     $repository = $this->createMock(PageRepository::class);
     $repository->expects(self::once())->method('selectKeynamesLike')
-      ->with('about', [self::MASTER, DomainsManagement::DOMAIN_ID_MASTER])
+      ->with('about', [self::MASTER, DomainsManagement::DOMAIN_ID_MASTER], [])
       ->willReturn(['about', 'about-2', 'about-us']);
     $repository->expects(self::never())->method('retrieveHomepage');
 
@@ -78,11 +80,27 @@ final class PageDuplicateListenerTest extends TestCase
     $source = $this->page('about', self::MASTER);
     $copy = $this->page('about', self::OTHER);
     $repository = $this->createMock(PageRepository::class);
-    $repository->expects(self::once())->method('selectKeynamesLike')->with('about', [self::OTHER])->willReturn([]);
+    $repository->expects(self::once())->method('selectKeynamesLike')->with('about', [self::OTHER], [])->willReturn([]);
 
     $this->listener($repository)->duplicate($this->event($copy, $source));
 
     self::assertSame('about', $copy->getKeyname());
+  }
+
+  /**
+   * A copy into every domain ("for-all-domains") is seen by every site: its key is compared to the pages of every
+   * domain (domains null), not only to the pages of every domain (change of the tour 3).
+   */
+  public function testTheKeyOfACopyIntoEveryDomainIsComparedToEverySite(): void
+  {
+    $source = $this->page('about', self::MASTER);
+    $copy = $this->page('about', DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS);
+    $repository = $this->createMock(PageRepository::class);
+    $repository->expects(self::once())->method('selectKeynamesLike')->with('about', null, [])->willReturn(['about']);
+
+    $this->listener($repository)->duplicate($this->event($copy, $source));
+
+    self::assertSame('about-2', $copy->getKeyname(), 'The key of the page of a site is taken.');
   }
 
   /**
@@ -148,7 +166,7 @@ final class PageDuplicateListenerTest extends TestCase
     $domainsManagement = $this->createStub(DomainsManagement::class);
     $domainsManagement->method('getDomainMaster')->willReturn($master);
 
-    return new PageDuplicateListener($pageEntityManager, new PageDomainIds($domainsManagement));
+    return new PageDuplicateListener($pageEntityManager, new PageDomainIds($domainsManagement), new PageKeynames($pageEntityManager));
   }
 
   /**

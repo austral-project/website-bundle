@@ -235,9 +235,8 @@ class PageAdmin extends Admin
         ->addGroup('image', false)
           ->setDirection(Group::DIRECTION_COLUMN)
           ->setSize(Group::SIZE_COL_6)
+          // The name of the file and the alternative text are in the modal of the editor of the file (entity-file-bundle)
           ->add(UploadField::create('image'))
-          ->add(TextField::create('imageAlt', ['label' => 'fields.alt.entitled']))
-          ->add(TextField::create('imageReelname', ['label' => 'fields.reelname.entitled']))
         ->end()
       ->end();
 

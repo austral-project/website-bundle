@@ -102,7 +102,7 @@ abstract class PageTranslate extends Entity implements PageTranslateInterface, T
    * @var string|null
    */
   #[ORM\Column(name: 'image', type: 'string', length: 255, nullable: true)]
-  #[AustralFile\UploadParameters(configName: 'page_image', virtualNameField: 'imageReelname')]
+  #[AustralFile\UploadParameters(configName: 'page_image', virtualNameField: 'imageReelname', altField: 'imageAlt')]
   #[AustralFile\ImageSize]
   #[AustralFile\Croppers(['desktop', 'tablet', 'mobile'])]
   protected ?string $image = null;

@@ -9,6 +9,9 @@ pages:
     configConfig:
       singular:                                 Configuration
       plural:                                   Configuration
+    configSocialNetwork:
+      singular:                                 Réseau social
+      plural:                                   Réseaux sociaux
 
   list:
     page:
@@ -60,6 +63,15 @@ fields:
     entitled:                                   Fonction
   functionNameKey:
     entitled:                                   Événement donnant la valeur
+  socialNetworkUrl:
+    entitled:                                   URL du profil
+    placeholder:                                'https://'
+  socialNetworkIsActive:
+    entitled:                                   Affiché sur le site
+  socialNetworkPicto:
+    entitled:                                   Image du picto
+  graphicItemIcon:
+    entitled:                                   Picto de la bibliothèque
 
 choices:
   config:
@@ -80,8 +92,16 @@ choices:
 errors:
   not_null:                                     Cette valeur est obligatoire.
   page_parent_cycle:                            Une page ne peut pas être placée sous elle-même ni sous une de ses sous-pages.
+  page_domain_parent:                           "La page « %name% » ne peut pas aller dans ce domaine : sa page parente « %parent% » est dans un autre site."
+  page_domain_parent_unattached:                "La page « %name% » est sous la page « %parent% », qui n'est rattachée à aucun domaine : rattachez d'abord la page parente."
+  page_domain_child:                            "La sous-page « %name% » de « %parent% » est dans un autre site : déplacez-la avant de rattacher sa page parente."
+  page_domain_homepage:                         "Ce domaine a déjà une page d'accueil : la page « %name% » ne peut pas y aller."
+  page_domain_homepage_all:                     "La page d'accueil « %name% » ne peut pas aller dans tous les domaines : choisissez un site."
 
 error:
   fallback:
     title:                                      Une erreur est survenue
     message:                                    "La page ne peut pas être affichée (%code% %text%). Merci de réessayer plus tard."
+
+notices:
+  page_domain_keyname_renamed:                  "La clé « %keyname% » de la page « %name% » est déjà utilisée dans ce domaine : elle devient « %new% »."

@@ -50,6 +50,8 @@ use Austral\WebsiteBundle\Tests\Fixtures\Entity\PageTranslate;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Password;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\PasswordList;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Redirection;
+use Austral\WebsiteBundle\Tests\Fixtures\Entity\SocialNetwork;
+use Austral\WebsiteBundle\Tests\Fixtures\Entity\SocialNetworkTranslate;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\UrlParameter;
 use Austral\WebsiteBundle\Tests\Fixtures\Handler\ShopHandler;
 use Austral\WebsiteBundle\Tests\Fixtures\Handler\TestWebsiteHandler;
@@ -256,6 +258,8 @@ final class WebsiteKernel extends Kernel
       $container->setParameter('austral.entity.config.class', Config::class);
       $container->setParameter('austral.entity.config_translate.class', ConfigTranslate::class);
       $container->setParameter('austral.entity.config_value_by_domain.class', ConfigValueByDomain::class);
+      $container->setParameter('austral.entity.social_network.class', SocialNetwork::class);
+      $container->setParameter('austral.entity.social_network_translate.class', SocialNetworkTranslate::class);
       $container->setParameter('austral.entity.domain.class', Domain::class);
       $container->setParameter('austral.entity.url_parameter.class', UrlParameter::class);
       $container->setParameter('austral.entity.redirection.class', Redirection::class);

@@ -31,10 +31,26 @@ services:
     alias:  Austral\WebsiteBundle\EntityManager\ConfigEntityManager
     public: true
 
+  Austral\WebsiteBundle\EntityManager\SocialNetworkEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.social_network.class%'
+      $requestStack:          '@request_stack'
+      $defaultLanguage:       '%kernel.default_locale%'
+  austral.entity_manager.social_network:
+    alias:  Austral\WebsiteBundle\EntityManager\SocialNetworkEntityManager
+    public: true
+
   ##### Domains of the pages
   Austral\WebsiteBundle\Page\PageDomainIds:
     arguments:
       $domainsManagement: '@Austral\DomainBundle\Services\DomainsManagement'
+
+  ##### Unique key of a page in its domain ("-2", "-3"...): copy of a page, pages reattached to a domain
+  Austral\WebsiteBundle\Page\PageKeynames:
+    arguments:
+      $pageEntityManager: '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
 
   ##### Parent page of the object shown (TreePageParentEvent of seo-bundle when it is not in memory)
   Austral\WebsiteBundle\Page\PageParentResolver:
@@ -66,6 +82,32 @@ services:
       $logger:         '@?logger'
     tags:
       - { name: monolog.logger, channel: austral_website }
+
+  ##### Social networks of the site of a URL context: profiles of seo-bundle (twitter:site, JSON-LD Organization of the
+  ##### homepage; seo receives it lazily) and function austral_social_networks() of the templates
+  Austral\WebsiteBundle\SocialNetwork\SocialNetworks:
+    arguments:
+      $socialNetworkEntityManager: '@Austral\WebsiteBundle\EntityManager\SocialNetworkEntityManager'
+      $urlContextProvider:         '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $pageDomainIds:              '@Austral\WebsiteBundle\Page\PageDomainIds'
+      $domainsManagement:          '@Austral\DomainBundle\Services\DomainsManagement'
+    tags:
+      - { name: kernel.reset, method: reset }
+  austral.website.social_networks:
+    alias:  Austral\WebsiteBundle\SocialNetwork\SocialNetworks
+    public: true
+  Austral\SeoBundle\Seo\SocialProfileProviderInterface:
+    alias:  Austral\WebsiteBundle\SocialNetwork\SocialNetworks
+
+  ##### Twig: the functions are declared by the extension, their work is done by the runtime (created when used)
+  Austral\WebsiteBundle\Twig\WebsiteExtension:
+    tags: [ twig.extension ]
+
+  Austral\WebsiteBundle\Twig\WebsiteRuntime:
+    arguments:
+      $socialNetworks:    '@Austral\WebsiteBundle\SocialNetwork\SocialNetworks'
+      $fileLinkGenerator: '@austral.entity_file.link.generator'
+    tags: [ twig.runtime ]
 
   ##### Handlers: the default one (austral_website.handler, public alias austral.website.handler) and the handlers of
   ##### the application (WebsiteHandlerInterface, autoconfiguration), in the service locator of HandlerLocator
@@ -168,10 +210,23 @@ services:
       - { name: kernel.event_listener, event: austral.seo.tree_page_parent, method: onTreePageParent }
       - { name: kernel.reset, method: reset }
 
+  ##### Pages in the page "Elements to attach" of domain-bundle: roots of the branches listed, branch reattached
+  Austral\WebsiteBundle\Listener\PageDomainReassignListener:
+    arguments:
+      $pageEntityManager: '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
+      $pageDomainIds:     '@Austral\WebsiteBundle\Page\PageDomainIds'
+      $pageKeynames:      '@Austral\WebsiteBundle\Page\PageKeynames'
+      $domainsManagement: '@Austral\DomainBundle\Services\DomainsManagement'
+    tags:
+      - { name: kernel.event_listener, event: austral.domain.unattached, method: onUnattached }
+      - { name: kernel.event_listener, event: austral.domain.reassign, method: onReassign }
+      - { name: kernel.event_listener, event: austral.domain.reassign.apply, method: onReassignApply }
+
   ##### Copy of a page (after the listener of domain-bundle)
   Austral\WebsiteBundle\Listener\PageDuplicateListener:
     arguments:
       $pageEntityManager: '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
       $pageDomainIds:     '@Austral\WebsiteBundle\Page\PageDomainIds'
+      $pageKeynames:      '@Austral\WebsiteBundle\Page\PageKeynames'
     tags:
       - { name: kernel.event_listener, event: austral.entity_manager.duplicate, method: duplicate, priority: -10 }

@@ -14,17 +14,21 @@ declare(strict_types=1);
 namespace Austral\WebsiteBundle\Listener;
 
 use Austral\Contracts\Domain\FilterByDomainInterface;
+use Austral\DomainBundle\Services\DomainsManagement;
 use Austral\EntityBundle\Event\EntityManagerEvent;
 use Austral\WebsiteBundle\Entity\Interfaces\PageInterface;
 use Austral\WebsiteBundle\EntityManager\PageEntityManager;
 use Austral\WebsiteBundle\Page\PageDomainIds;
+use Austral\WebsiteBundle\Page\PageKeynames;
 
 /**
  * Austral Page Duplicate Listener.
  *
  * Listener of austral.entity_manager.duplicate, after the listener of domain-bundle that gives the copy its domain:
  * - the copy of a page into another domain gets the homepage of this domain as parent (a homepage keeps no parent);
- * - its key stays unique in its domain: "<key>-2", "<key>-3"... when the key is taken.
+ * - its key stays unique in its domain: "<key>-2", "<key>-3"... when the key is taken (PageKeynames); a copy into
+ *   every domain ("for-all-domains") is seen by every site: its key is compared to the keys of the pages of every
+ *   domain.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -40,10 +44,12 @@ final class PageDuplicateListener
    *
    * @param PageEntityManager $pageEntityManager
    * @param PageDomainIds     $pageDomainIds
+   * @param PageKeynames      $pageKeynames
    */
   public function __construct(
     private readonly PageEntityManager $pageEntityManager,
     private readonly PageDomainIds $pageDomainIds,
+    private readonly PageKeynames $pageKeynames,
   ) {
   }
 
@@ -73,15 +79,11 @@ final class PageDuplicateListener
     }
 
     $keyname = $source->getKeyname();
-    if (null !== $keyname && '' !== $keyname && null !== $repository)
+    if (null !== $keyname && '' !== $keyname)
     {
-      $taken = array_flip($repository->selectKeynamesLike($keyname, $domainIds));
-      $candidate = $keyname;
-      for ($number = 2; isset($taken[$candidate]); ++$number)
-      {
-        $candidate = "{$keyname}-{$number}";
-      }
-      $page->setKeyname($candidate);
+      // Every domain: the key is compared to the pages of every site
+      $keynameDomainIds = DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS === $domainId ? null : $domainIds;
+      $page->setKeyname($this->pageKeynames->unique($keyname, $keynameDomainIds));
     }
   }
 }

@@ -70,7 +70,8 @@ class AustralWebsiteExtension extends Extension implements PrependExtensionInter
     $loader = new YamlFileLoader($container, new FileLocator(\dirname(__DIR__, 2).'/config'));
     $loader->load('parameters.yaml');
     $loader->load('services.yaml');
-    // Rule of the uploads of the images of the pages, merged by entity-file-bundle (EntityFileCompiler)
+    // Rules of the uploads of the images of the pages and of the pictos of the social networks, cropper of these
+    // pictos, merged by entity-file-bundle (EntityFileCompiler)
     $loader->load('austral_entity_file.yaml');
     $this->loadBridges($container, $loader);
 
@@ -83,6 +84,8 @@ class AustralWebsiteExtension extends Extension implements PrependExtensionInter
 
   /**
    * loadBridges
+   * The services of the bridges of the bundles that are enabled: admin-bundle, and admin-bundle with
+   * graphic-items-bundle (the picto of graphic-items-bundle of the social networks).
    *
    * @param ContainerBuilder $container
    * @param YamlFileLoader   $loader
@@ -99,6 +102,10 @@ class AustralWebsiteExtension extends Extension implements PrependExtensionInter
     if (\in_array('Austral\\AdminBundle\\AustralAdminBundle', $bundles, true))
     {
       $loader->load('bridge/admin.yaml');
+      if (\in_array('Austral\\GraphicItemsBundle\\AustralGraphicItemsBundle', $bundles, true))
+      {
+        $loader->load('bridge/admin_graphic_items.yaml');
+      }
     }
   }
 
