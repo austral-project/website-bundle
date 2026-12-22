@@ -15,6 +15,7 @@ namespace Austral\WebsiteBundle\Tests\DependencyInjection;
 
 use Austral\AdminBundle\DependencyInjection\AustralAdminExtension;
 use Austral\AdminBundle\Module\ModuleRegistry;
+use Austral\AdminBundle\Page\EntityQuery;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\AdminBundle\Security\ModuleAccess;
 use Austral\ContentBlockBundle\Target\ContentBlockTargets;
@@ -35,6 +36,7 @@ use Austral\ToolsBundle\Services\Debug;
 use Austral\WebsiteBundle\AustralWebsiteBundle;
 use Austral\WebsiteBundle\Bridge\Admin\ConfigAdmin;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\DashboardListener;
+use Austral\WebsiteBundle\Bridge\Admin\Listener\PageSortListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\TemplateFormListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\WysiwygVariablesListener;
 use Austral\WebsiteBundle\Bridge\Admin\PageAdmin;
@@ -156,6 +158,7 @@ final class ContainerTest extends TestCase
     ContentBlockTargets::class => ContentBlockTargets::class,
     ModuleAccess::class => ModuleAccess::class,
     'austral.admin.url_generator' => AdminUrlGenerator::class,
+    EntityQuery::class => EntityQuery::class,
   ];
 
   /**
@@ -226,7 +229,7 @@ final class ContainerTest extends TestCase
   public function testTheAdminBridgeIsLoadedOnlyWithAdminBundle(): void
   {
     $withoutAdmin = self::loadExtension();
-    foreach ([PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class] as $class)
+    foreach ([PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageSortListener::class] as $class)
     {
       self::assertFalse($withoutAdmin->hasDefinition($class), $class);
     }
@@ -666,7 +669,7 @@ final class ContainerTest extends TestCase
     ];
     if ($withAdmin)
     {
-      array_push($services, PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageLinkSelectorProvider::class, SocialNetworkAdmin::class);
+      array_push($services, PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageLinkSelectorProvider::class, SocialNetworkAdmin::class, PageSortListener::class);
     }
     if ($withAdmin && $withGraphicItems)
     {

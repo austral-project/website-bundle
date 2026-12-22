@@ -3,6 +3,26 @@
  #
  # (c) Austral <support@austral.dev>
  #
- # Column of the picto of a page (PageAdmin): its picto class (australPictoClass). Variables: item (the page).
+ # Column "sort" of the pages (PageAdmin): the picto of the page (australPictoClass, a class "austral-picto-<name>" of
+ # 3.1 is the picto "austral-picto/<name>" of design-bundle) and, when the list is sortable (attribute data-sortable,
+ # added by admin-bundle when the user can sort), the handle of the row (not for a homepage): on the hover of the row,
+ # the handle takes the place of the picto (design-bundle, .austral-list-picto-handle). Its data-sortable-id (the id of
+ # the page, value of the cell) is sent in the new order; a click on it does not open the row. A homepage has no handle
+ # but its id and data-sortable-fixed: it stays in the new order of its list (the server refuses a page dropped there),
+ # and the component sortable refuses a drop in a list with a fixed element.
+ # Variables: item (the page), value (its id), list.
  #}
-<span class="{{ item.australPictoClass }}" aria-hidden="true"></span>
+{%- set picto = item.australPictoClass -%}
+{%- set picto = picto starts with 'austral-picto-' ? 'austral-picto/' ~ picto|slice(14) : picto -%}
+{%- set listSortable = 'data-sortable' in (list.body_attr ?? {})|keys -%}
+{%- set fixed = listSortable and item.isHomepage -%}
+<span class="austral-list-picto-handle"{% if fixed %} data-sortable-id="{{ value }}" data-sortable-fixed=""{% endif %}>
+  <span class="austral-list-picto" aria-hidden="true"><twig:Austral:Picto name="{{ picto }}" size="sm"/></span>
+  {%- if listSortable and not fixed -%}
+    {%- set label = 'list.sort.handle'|trans({}, 'austral') %}
+    <span class="austral-list-sort-handle sortable-handle" data-sortable-id="{{ value }}" data-reload-trigger-ignore="" title="{{ label }}">
+      <twig:Austral:Picto name="austral-picto/arrange" size="sm"/>
+      <span class="visually-hidden">{{ label }}</span>
+    </span>
+  {%- endif %}
+</span>

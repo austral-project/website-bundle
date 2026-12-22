@@ -16,6 +16,10 @@ pages:
   list:
     page:
       homepage:                                 Page d'accueil
+      list:                                     Liste des pages
+      move:
+        title:                                  Déplacer cette page ?
+        text:                                   Les URLs de cette page et de ses sous-pages vont changer.
 
 dashboard:
   actions:

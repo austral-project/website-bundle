@@ -8,6 +8,7 @@ services:
       $authorizationChecker: '@security.authorization_checker'
       $pageEntityManager:    '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
       $pageDomainIds:        '@Austral\WebsiteBundle\Page\PageDomainIds'
+      $translator:           '@translator'
     tags:
       - { name: austral.admin }
 
@@ -48,6 +49,16 @@ services:
     tags:
       - { name: kernel.event_listener, event: austral.form.field.build, method: buildField }
       - { name: kernel.reset, method: reset }
+
+  ##### Sort of the list of the pages (action "sort", before the flush): a page dropped in the sub-pages of another page
+  ##### gets it as parent
+  Austral\WebsiteBundle\Bridge\Admin\Listener\PageSortListener:
+    arguments:
+      $entityQuery:       '@Austral\AdminBundle\Page\EntityQuery'
+      $pageEntityManager: '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
+      $pageDomainIds:     '@Austral\WebsiteBundle\Page\PageDomainIds'
+    tags:
+      - { name: kernel.event_listener, event: austral.admin.object.sort, method: onSort }
 
   ##### Pages in the selector of the internal links of content-block-bundle (one group by site, as a tree), before the
   ##### flat list of the target "Page" (TargetLinkSelectorProvider, priority 0)

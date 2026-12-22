@@ -124,11 +124,13 @@ final class WebsiteKernel extends Kernel
   /**
    * WebsiteKernel constructor
    *
-   * @param string $environment
-   * @param bool   $debug
-   * @param bool   $withAdmin   admin-bundle and content-block-bundle enabled
+   * @param string               $environment
+   * @param bool                 $debug
+   * @param bool                 $withAdmin    admin-bundle and content-block-bundle enabled
+   * @param array<string, mixed> $adminModules Configuration of the modules of admin-bundle (austral_admin.modules)
+   *                                           merged with the ones of the bundles, e.g. an action disabled
    */
-  public function __construct(string $environment, bool $debug, private readonly bool $withAdmin = false)
+  public function __construct(string $environment, bool $debug, private readonly bool $withAdmin = false, private readonly array $adminModules = [])
   {
     parent::__construct($environment, $debug);
   }
@@ -177,7 +179,8 @@ final class WebsiteKernel extends Kernel
    */
   public function getCacheDir(): string
   {
-    return sys_get_temp_dir().'/austral-website-tests/cache'.($this->withAdmin ? '-admin' : '');
+    // A configuration of the modules has its own container (and database)
+    return sys_get_temp_dir().'/austral-website-tests/cache'.($this->withAdmin ? '-admin' : '').([] !== $this->adminModules ? '-'.md5(serialize($this->adminModules)) : '');
   }
 
   /**
@@ -411,7 +414,7 @@ final class WebsiteKernel extends Kernel
       $container->loadFromExtension('austral_security', [
         'entities' => ['user' => User::class, 'role' => Role::class, 'group' => Group::class],
       ]);
-      $container->loadFromExtension('austral_admin', ['build' => __DIR__.'/build/entrypoints.json']);
+      $container->loadFromExtension('austral_admin', ['build' => __DIR__.'/build/entrypoints.json'] + ([] !== $this->adminModules ? ['modules' => $this->adminModules] : []));
       $container->loadFromExtension('austral_entity_file', ['private' => ['path' => sys_get_temp_dir().'/austral-website-tests/storage']]);
       $container->loadFromExtension('austral_content_block', [
         'entities' => [

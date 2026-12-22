@@ -20,6 +20,8 @@ use Austral\AdminBundle\Event\FormAdminEvent;
 use Austral\AdminBundle\Event\ListAdminEvent;
 use Austral\AdminBundle\Event\QueryAdminEvent;
 use Austral\AdminBundle\Module\Module;
+use Austral\AdminBundle\Module\ModuleAction;
+use Austral\AdminBundle\Page\ListConfigurator;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\DomainBundle\Bridge\Admin\DomainVariantProvider;
@@ -33,6 +35,7 @@ use Austral\FormBundle\Field\UploadField;
 use Austral\FormBundle\Layout\Fieldset;
 use Austral\FormBundle\Layout\Group;
 use Austral\ListBundle\Column\TemplateColumn;
+use Austral\ListBundle\Mapper\ListMapper;
 use Austral\WebsiteBundle\Entity\Interfaces\PageInterface;
 use Austral\WebsiteBundle\EntityManager\PageEntityManager;
 use Austral\WebsiteBundle\Page\PageDomainIds;
@@ -43,13 +46,17 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Austral Page Admin.
  *
  * Module "page": the tree of the pages of a domain (variant of domain-bundle), as in 3.1:
  * - the list shows the homepage of the domain, then the pages under it with their children (the pages of all the
- *   domains: the pages without parent);
+ *   domains: the pages without parent), in the layout "list" of list-bundle (nested div, no header), as in 3.1;
+ * - the picto of a page gives way to the handle of the row when the user can sort (column "sort" of admin-bundle);
+ *   the lists of the tree are one sortable group: a page is sorted among its sisters or dropped in the sub-pages of
+ *   another page, after a confirmation (its URLs change), and PageSortListener changes its parent;
  * - a page that is not the homepage has a parent, the homepage of the domain by default for a new page and when it is
  *   saved without parent (not for the pages of all the domains); a homepage has no parent; a page or one of its
  *   descendants cannot be its parent (the choices exclude them, a constraint checks it);
@@ -65,6 +72,11 @@ class PageAdmin extends Admin
    * Section of the list of the homepage.
    */
   public const string SECTION_HOMEPAGE = 'homepage';
+
+  /**
+   * Group of the sortable lists of the tree (component sortable of design-bundle): a page goes from a list to another.
+   */
+  public const string SORT_GROUP = 'pages';
 
   /**
    * Templates of the columns of the list.
@@ -84,11 +96,13 @@ class PageAdmin extends Admin
    * @param AuthorizationCheckerInterface $authorizationChecker
    * @param PageEntityManager             $pageEntityManager
    * @param PageDomainIds                 $pageDomainIds
+   * @param TranslatorInterface           $translator           The texts of the confirmation of a move (attributes)
    */
   public function __construct(
     private readonly AuthorizationCheckerInterface $authorizationChecker,
     private readonly PageEntityManager $pageEntityManager,
     private readonly PageDomainIds $pageDomainIds,
+    private readonly TranslatorInterface $translator,
   ) {
   }
 
@@ -119,7 +133,9 @@ class PageAdmin extends Admin
    */
   public function configureListMapper(ListAdminEvent $event): void
   {
-    $forAllDomains = DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS === $this->domainId($event->getModule());
+    $module = $event->getModule();
+    $domainId = self::domainId($module);
+    $forAllDomains = DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS === $domainId;
     if (!$forAllDomains)
     {
       $event->addSection(self::SECTION_HOMEPAGE, 'pages.list.page.homepage', static function (QueryBuilder $queryBuilder, string $alias): void {
@@ -127,7 +143,7 @@ class PageAdmin extends Admin
           ->setParameter('austral_website_is_homepage', true);
       });
     }
-    $event->addSection('default', false, static function (QueryBuilder $queryBuilder, string $alias) use ($forAllDomains): void {
+    $event->addSection('default', 'pages.list.page.list', static function (QueryBuilder $queryBuilder, string $alias) use ($forAllDomains): void {
       $queryBuilder->leftJoin("{$alias}.parent", 'parent')
         ->leftJoin("{$alias}.children", 'children')->addSelect('children')
         ->leftJoin('children.translates', 'childrenTranslates')->addSelect('childrenTranslates');
@@ -144,12 +160,22 @@ class PageAdmin extends Admin
       }
     });
 
-    $event->getMapper()
+    $mapper = $event->getMapper()
+      ->setLayout(ListMapper::LAYOUT_LIST)
       // The homepage is a section of its own: its children are the pages of the section "default"
       ->children(static fn (mixed $page): iterable => $page instanceof PageInterface && !$page->getIsHomepage() ? $page->getChildren() : [], self::LIST_MAX_DEPTH)
-      ->add(new TemplateColumn('picto', ['label' => false, 'template' => self::TEMPLATE_PICTO]))
-      ->add(new TemplateColumn('name', ['label' => 'fields.pageName.entitled', 'template' => self::TEMPLATE_TITLE]))
+      // The picto and the handle of the row: the column "sort" is kept by admin-bundle (ListConfigurator), which adds
+      // the attributes of the sortable list when the user can sort (among the sisters of a page)
+      ->add(new TemplateColumn(ListConfigurator::SORT_COLUMN, ['label' => false, 'property_path' => 'id', 'template' => self::TEMPLATE_PICTO, 'size' => 'col--auto']))
+      ->add(new TemplateColumn('name', ['label' => 'fields.pageName.entitled', 'template' => self::TEMPLATE_TITLE, 'size' => 'col--fill']))
       ->add(new TemplateColumn('children', ['label' => 'fields.children.entitled', 'template' => self::TEMPLATE_CHILDREN]));
+    // The tree (a page moved to another parent) needs the right to edit too: with the right to sort only, the pages
+    // are sorted among their sisters
+    if (null !== $module->getDefinition()->getSortableField() && $module->isGranted(ModuleAction::SORT) && $module->isGranted(ModuleAction::EDIT))
+    {
+      $bodyAttr = $mapper->getOption('body_attr');
+      $mapper->setOptions(['body_attr' => (\is_array($bodyAttr) ? $bodyAttr : []) + $this->sortAttributes($forAllDomains ? null : $this->defaultParent($domainId))]);
+    }
   }
 
   /**
@@ -170,7 +196,7 @@ class PageAdmin extends Admin
     {
       return;
     }
-    $domainId = $this->domainId($event->getModule());
+    $domainId = self::domainId($event->getModule());
     $forAllDomains = DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS === $domainId;
     $isRoot = $this->authorizationChecker->isGranted('ROLE_ROOT');
     if ($event->isCreate() && !$forAllDomains && null === $page->getParent() && !$page->getIsHomepage())
@@ -190,7 +216,7 @@ class PageAdmin extends Admin
           {
             $context->buildViolation('errors.not_null')->setTranslationDomain('austral')->addViolation();
           }
-          if ($object instanceof PageInterface && $parent instanceof PageInterface && $this->isInBranchOf($parent, $object))
+          if ($object instanceof PageInterface && $parent instanceof PageInterface && self::isInBranchOf($parent, $object))
           {
             $context->buildViolation('errors.page_parent_cycle')->setTranslationDomain('austral')->addViolation();
           }
@@ -271,7 +297,7 @@ class PageAdmin extends Admin
       return;
     }
     $parent = $page->getParent();
-    $domainId = $this->domainId($event->getModule());
+    $domainId = self::domainId($event->getModule());
     if ((null === $parent || $parent->getId() === $page->getId()) && DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS !== $domainId)
     {
       $page->setParent($this->defaultParent($domainId));
@@ -280,13 +306,14 @@ class PageAdmin extends Admin
 
   /**
    * domainId
-   * The domain of the variant of the module (domain-bundle), null without variant (single domain).
+   * The domain of the variant of the module (domain-bundle), null without variant (single domain). Read by
+   * PageSortListener too.
    *
    * @param Module $module
    *
    * @return string|null
    */
-  private function domainId(Module $module): ?string
+  public static function domainId(Module $module): ?string
   {
     foreach ($module->getVariants() as $variant)
     {
@@ -298,6 +325,32 @@ class PageAdmin extends Admin
     }
 
     return null;
+  }
+
+  /**
+   * sortAttributes
+   * The attributes of the sortable lists of the tree (body_attr of list-bundle, component sortable of design-bundle):
+   * the lists are one group (a page goes from a list to another, one page by move), a page dropped in a list gets its
+   * parent in the form of the new order (the list of a page: the page; the first level: the homepage of the domain,
+   * none for the pages of all the domains), and a page coming from another list is moved after a confirmation (its
+   * URLs and the ones of its sub-pages change). The handles and the form of the new order are added by admin-bundle
+   * (ListConfigurator). Only when the user can sort and edit; computed only then (a query of the homepage).
+   *
+   * @param PageInterface|null $parent The parent of the pages of the first level
+   *
+   * @return array<string, mixed>
+   */
+  private function sortAttributes(?PageInterface $parent): array
+  {
+    return [
+      'data-sortable-group' => self::SORT_GROUP,
+      'data-sortable-multi-drag' => 'false',
+      'data-sortable-form-values' => ['parent' => $parent?->getId() ?? ''],
+      'data-sortable-confirm' => $this->translator->trans('pages.list.page.move.text', [], 'austral'),
+      'data-sortable-confirm-title' => $this->translator->trans('pages.list.page.move.title', [], 'austral'),
+      'data-sortable-confirm-yes' => $this->translator->trans('confirm.yes', [], 'austral'),
+      'data-sortable-confirm-no' => $this->translator->trans('confirm.no', [], 'austral'),
+    ];
   }
 
   /**
@@ -315,14 +368,15 @@ class PageAdmin extends Admin
 
   /**
    * isInBranchOf
-   * Whether a page is a page or one of its descendants: its parents are read up to the root.
+   * Whether a page is a page or one of its descendants: its parents are read up to the root. Read by
+   * PageSortListener too (a page cannot be moved under itself or one of its sub-pages).
    *
    * @param PageInterface $page
    * @param PageInterface $root
    *
    * @return bool
    */
-  private function isInBranchOf(PageInterface $page, PageInterface $root): bool
+  public static function isInBranchOf(PageInterface $page, PageInterface $root): bool
   {
     $visited = [];
     for ($ancestor = $page; null !== $ancestor && !isset($visited[spl_object_id($ancestor)]); $ancestor = $ancestor->getParent())
