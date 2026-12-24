@@ -252,7 +252,7 @@ abstract class Config extends Entity implements ConfigInterface, TranslateMaster
 
   /**
    * setContentText
-   * The text of the current translation (created when the variable has none in its current language).
+   * The text of the current translation (the first one is created when the variable has none).
    *
    * @param string|null $contentText
    *
@@ -368,15 +368,16 @@ abstract class Config extends Entity implements ConfigInterface, TranslateMaster
 
   /**
    * translationForWrite
-   * The current translation, created when the variable has none in its current language.
+   * The current translation, to write in it: the first one is created when the variable has none.
    *
    * @return ConfigTranslateInterface
    *
-   * @throws \LogicException when the translation does not implement ConfigTranslateInterface
+   * @throws \LogicException when the variable has translations but none in its current language, or when the translation
+   *                         does not implement ConfigTranslateInterface
    */
   private function translationForWrite(): ConfigTranslateInterface
   {
-    $translate = $this->currentTranslation() ?? $this->createNewTranslateByLanguage();
+    $translate = $this->getTranslateForWrite();
     if (!$translate instanceof ConfigTranslateInterface)
     {
       throw new \LogicException(\sprintf('The translation of "%s" must implement %s.', static::class, ConfigTranslateInterface::class));

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\WebsiteBundle\Tests\Entity;
 
+use Austral\Contracts\File\CropperInterface;
 use Austral\DomainBundle\Services\DomainsManagement;
 use Austral\WebsiteBundle\Config\ConfigType;
 use Austral\WebsiteBundle\Entity\Config as BaseConfig;
@@ -20,6 +21,7 @@ use Austral\WebsiteBundle\Entity\ConfigTranslate as BaseConfigTranslate;
 use Austral\WebsiteBundle\Entity\ConfigValueByDomain as BaseConfigValueByDomain;
 use Austral\WebsiteBundle\Entity\Page as BasePage;
 use Austral\WebsiteBundle\Entity\PageTranslate as BasePageTranslate;
+use Austral\WebsiteBundle\Entity\SocialNetwork as BaseSocialNetwork;
 use Austral\WebsiteBundle\Repository\ConfigRepository;
 use Austral\WebsiteBundle\Repository\PageRepository;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Config;
@@ -27,6 +29,7 @@ use Austral\WebsiteBundle\Tests\Fixtures\Entity\ConfigTranslate;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\ConfigValueByDomain;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Page;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\PageTranslate;
+use Austral\WebsiteBundle\Tests\Fixtures\Entity\SocialNetwork;
 use Austral\WebsiteBundle\Tests\Fixtures\WebsiteWebTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -42,6 +45,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[CoversClass(BaseConfig::class)]
 #[CoversClass(BaseConfigTranslate::class)]
 #[CoversClass(BaseConfigValueByDomain::class)]
+#[CoversClass(BaseSocialNetwork::class)]
 #[CoversClass(PageRepository::class)]
 final class EntityTest extends WebsiteWebTestCase
 {
@@ -125,6 +129,106 @@ final class EntityTest extends WebsiteWebTestCase
     self::assertFalse($page->getIsHomepage());
     self::assertNull($page->getParent());
     self::assertCount(0, $page->getChildren());
+  }
+
+  /**
+   * Every field written in the translation: entity, field and two values.
+   *
+   * @return iterable<string, array{class-string<Page|Config|SocialNetwork>, string, mixed, mixed}>
+   */
+  public static function translatedFields(): iterable
+  {
+    foreach (['name', 'refH1', 'summary', 'image', 'imageAlt', 'imageReelname'] as $field)
+    {
+      yield "page, {$field}" => [Page::class, $field, 'English', 'French'];
+    }
+    foreach (['cropperData', 'generateCropperByKey'] as $field)
+    {
+      yield "page, {$field}" => [Page::class, $field, ['image' => ['desktop' => 1]], ['image' => ['desktop' => 2]]];
+    }
+    foreach (['contentText', 'internalLink', 'image', 'file'] as $field)
+    {
+      yield "variable, {$field}" => [Config::class, $field, 'English', 'French'];
+    }
+    yield 'variable, contentBoolean' => [Config::class, 'contentBoolean', true, false];
+    yield 'social network, url' => [SocialNetwork::class, 'url', 'https://austral.test/en', 'https://austral.test/fr'];
+  }
+
+  /**
+   * The first translation is created by the write. In a language without translation, the reference one is read but
+   * nothing is written: the value would be lost.
+   *
+   * @param class-string<Page|Config|SocialNetwork> $class
+   * @param string                                  $field
+   * @param mixed                                   $value
+   * @param mixed                                   $otherValue
+   *
+   * @return void
+   */
+  #[DataProvider('translatedFields')]
+  public function testATranslatedFieldIsNeverWrittenInALanguageWithoutTranslation(string $class, string $field, mixed $value, mixed $otherValue): void
+  {
+    $setter = 'set'.ucfirst($field);
+    $getter = 'get'.ucfirst($field);
+    $entity = new $class();
+    $entity->setCurrentLanguage('en');
+    $entity->{$setter}($value);
+    self::assertSame(['en'], $entity->getLanguages(), 'The first translation.');
+
+    foreach (['fr', null] as $language)
+    {
+      $entity->setCurrentLanguage($language);
+      self::assertSame($value, $entity->{$getter}());
+      try
+      {
+        $entity->{$setter}($otherValue);
+        self::fail('A LogicException was expected.');
+      }
+      catch (\LogicException $exception)
+      {
+        self::assertStringContainsString($language ? "no translation in the language \"{$language}\"" : 'no language is chosen', $exception->getMessage());
+      }
+      self::assertSame($value, $entity->{$getter}());
+    }
+
+    self::assertCount(1, $entity->getTranslates());
+    $entity->setCurrentLanguage('fr');
+    $entity->createNewTranslateByLanguage();
+    $entity->{$setter}($otherValue);
+    self::assertSame($otherValue, $entity->{$getter}());
+    $entity->setCurrentLanguage('en');
+    self::assertSame($value, $entity->{$getter}(), 'The other language does not change.');
+  }
+
+  /**
+   * The class of the translations is checked before the first one is created.
+   *
+   * @return void
+   */
+  public function testTheCroppingNeedsATranslationWithCroppers(): void
+  {
+    $page = new class extends Page {
+      /**
+       * {@inheritDoc}
+       */
+      public function getTranslateClassname(): string
+      {
+        return ConfigTranslate::class;
+      }
+    };
+    $page->setCurrentLanguage('en');
+    self::assertSame([], $page->getCropperData());
+
+    try
+    {
+      $page->setCropperData(['image' => []]);
+      self::fail('A LogicException was expected.');
+    }
+    catch (\LogicException $exception)
+    {
+      self::assertStringContainsString(CropperInterface::class, $exception->getMessage());
+    }
+    self::assertCount(0, $page->getTranslates());
   }
 
   /**

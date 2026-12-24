@@ -417,7 +417,7 @@ abstract class Page extends Entity implements PageInterface, TranslateMasterInte
 
   /**
    * setName
-   * The name of the current translation (created when the page has none in its current language).
+   * The name of the current translation (the first one is created when the page has none).
    *
    * @param string|null $name
    *
@@ -576,15 +576,16 @@ abstract class Page extends Entity implements PageInterface, TranslateMasterInte
 
   /**
    * translationForWrite
-   * The current translation, created when the page has none in its current language.
+   * The current translation, to write in it: the first one is created when the page has none.
    *
    * @return PageTranslateInterface
    *
-   * @throws \LogicException when the translation does not implement PageTranslateInterface
+   * @throws \LogicException when the page has translations but none in its current language, or when the translation
+   *                         does not implement PageTranslateInterface
    */
   private function translationForWrite(): PageTranslateInterface
   {
-    $translate = $this->currentTranslation() ?? $this->createNewTranslateByLanguage();
+    $translate = $this->getTranslateForWrite();
     if (!$translate instanceof PageTranslateInterface)
     {
       throw new \LogicException(\sprintf('The translation of "%s" must implement %s.', static::class, PageTranslateInterface::class));

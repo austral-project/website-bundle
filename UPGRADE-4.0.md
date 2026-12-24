@@ -330,6 +330,21 @@ php bin/console austral:entity:decode-text --dry-run
 php bin/console austral:entity:decode-text
 ```
 
+### Writing in a language that does not exist
+
+The setters of a page, a variable or a social network that write in the translation (`setName()`, `setImage()`…) throw a
+`\LogicException` when the entity has no translation in its current language, or when no language is chosen. Check the
+imports and the commands of the project:
+
+```php
+$page->setCurrentLanguage('en');
+if (null === $page->getTranslateByLanguage('en'))
+{
+  $page->createNewTranslateByLanguage();
+}
+$page->setName('Home');
+```
+
 ### Parent page of the objects (`entityExtends`)
 
 `WebsitePageParentInterface` extends `TreePageInterface` of seo-bundle and requires

@@ -345,7 +345,7 @@ abstract class SocialNetwork extends Entity implements SocialNetworkInterface, T
 
   /**
    * setUrl
-   * The URL of the current translation (created when the social network has none in its current language).
+   * The URL of the current translation (the first one is created when the social network has none).
    *
    * @param string|null $url
    *
@@ -373,15 +373,16 @@ abstract class SocialNetwork extends Entity implements SocialNetworkInterface, T
 
   /**
    * translationForWrite
-   * The current translation, created when the social network has none in its current language.
+   * The current translation, to write in it: the first one is created when the social network has none.
    *
    * @return SocialNetworkTranslateInterface
    *
-   * @throws \LogicException when the translation does not implement SocialNetworkTranslateInterface
+   * @throws \LogicException when the social network has translations but none in its current language, or when the translation
+   *                         does not implement SocialNetworkTranslateInterface
    */
   private function translationForWrite(): SocialNetworkTranslateInterface
   {
-    $translate = $this->currentTranslation() ?? $this->createNewTranslateByLanguage();
+    $translate = $this->getTranslateForWrite();
     if (!$translate instanceof SocialNetworkTranslateInterface)
     {
       throw new \LogicException(\sprintf('The translation of "%s" must implement %s.', static::class, SocialNetworkTranslateInterface::class));
