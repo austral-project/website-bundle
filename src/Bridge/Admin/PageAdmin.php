@@ -61,6 +61,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *   saved without parent (not for the pages of all the domains); a homepage has no parent; a page or one of its
  *   descendants cannot be its parent (the choices exclude them, a constraint checks it);
  * - a page without key gets "<name>-<id>";
+ * - the fields are grouped by use: the name, what the lists show (summary, image), then the areas of content blocks of
+ *   austral_website.page_areas, a fieldset each, before the content (area "master"); the H1 is above the blocks of the
+ *   hero banner (HeroBannerFields, the first area that accepts it), with the name without hero banner;
  * - the key, the picto and entityExtends are for the root users; the template is chosen by TemplateFormListener, the
  *   SEO of the URLs is added by seo-bundle.
  *
@@ -97,12 +100,16 @@ class PageAdmin extends Admin
    * @param PageEntityManager             $pageEntityManager
    * @param PageDomainIds                 $pageDomainIds
    * @param TranslatorInterface           $translator           The texts of the confirmation of a move (attributes)
+   * @param HeroBannerFields              $heroBannerFields     The fieldset of the hero banner
+   * @param array<string, string|null>    $pageAreas            austral_website.page_areas: titles by name of the area
    */
   public function __construct(
     private readonly AuthorizationCheckerInterface $authorizationChecker,
     private readonly PageEntityManager $pageEntityManager,
     private readonly PageDomainIds $pageDomainIds,
     private readonly TranslatorInterface $translator,
+    private readonly HeroBannerFields $heroBannerFields,
+    private readonly array $pageAreas = [],
   ) {
   }
 
@@ -237,21 +244,26 @@ class PageAdmin extends Admin
         'visible' => $isRoot && !$forAllDomains,
       ]));
 
-    $mapper->addFieldset('devConfig', 'fieldset.dev.config')
-      ->setCollapse(true)
+    $mapper->addDevFieldset()
       ->setVisible($isRoot)
       ->add(TextField::create('keyname', ['visible' => $isRoot, 'auto_constraints' => false]))
       ->add(TextField::create('australPictoClass', ['visible' => $isRoot]))
       ->add(TextField::create('entityExtends', ['visible' => $isRoot, 'helper' => 'fields.entityExtends.information']));
 
-    $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
+    $heroArea = $this->heroBannerFields->heroArea($page);
+    $general = $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
       ->add(TextField::create('name', [
         'label' => 'fields.pageName.entitled',
         'required' => true,
         'constraints' => [new NotBlank(message: 'errors.required')],
         'form_options' => ['empty_data' => ''],
-      ]))
-      ->add(TextField::create('refH1', ['placeholder' => 'fields.refH1.placeholder']))
+      ]));
+    if (null === $heroArea)
+    {
+      $general->add($this->heroBannerFields->refH1Field());
+    }
+
+    $mapper->addFieldset('listPresentation', 'fieldset.listPresentation')
       ->addGroup('generalInformations', false)
         ->addGroup('generalInformationsSummary', false)
           ->setDirection(Group::DIRECTION_COLUMN)
@@ -265,6 +277,17 @@ class PageAdmin extends Admin
           ->add(UploadField::create('image'))
         ->end()
       ->end();
+
+    foreach ($this->pageAreas as $area => $label)
+    {
+      if ($heroArea === (string) $area)
+      {
+        $this->heroBannerFields->addFieldset($mapper, $heroArea, $label);
+        continue;
+      }
+      $mapper->addFieldset(HeroBannerFields::FIELDSET_PREFIX.$area, $label ?? $area)
+        ->add(ContentBlockField::create((string) $area));
+    }
 
     $mapper->addFieldset('contentBlock', 'fieldset.contentBlock')
       ->add(ContentBlockField::create(ComponentsInterface::DEFAULT_AREA));

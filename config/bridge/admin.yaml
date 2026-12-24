@@ -9,6 +9,8 @@ services:
       $pageEntityManager:    '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
       $pageDomainIds:        '@Austral\WebsiteBundle\Page\PageDomainIds'
       $translator:           '@translator'
+      $heroBannerFields:     '@Austral\WebsiteBundle\Bridge\Admin\HeroBannerFields'
+      $pageAreas:            '%austral_website.page_areas%'
     tags:
       - { name: austral.admin }
 
@@ -27,6 +29,11 @@ services:
       $graphicItemPicto:     '@?Austral\WebsiteBundle\Bridge\GraphicItems\GraphicItemPicto'
     tags:
       - { name: austral.admin }
+
+  ##### Fieldset of the hero banner, shared by PageAdmin and the admins of the application (objects with a hero banner)
+  Austral\WebsiteBundle\Bridge\Admin\HeroBannerFields:
+    arguments:
+      $heroAreas: '%austral_website.hero_areas%'
 
   ##### Listeners: button "Create a page" of the dashboard, choice of the template, variables of the wysiwyg editors
   Austral\WebsiteBundle\Bridge\Admin\Listener\DashboardListener:

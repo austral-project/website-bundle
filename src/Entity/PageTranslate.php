@@ -80,21 +80,21 @@ abstract class PageTranslate extends Entity implements PageTranslateInterface, T
   /**
    * @var string|null
    */
-  #[AustralEntitySanitize('html')]
+  #[AustralEntitySanitize('text')]
   #[ORM\Column(name: 'name', type: 'string', length: 255, nullable: false)]
   protected ?string $name = null;
 
   /**
    * @var string|null
    */
-  #[AustralEntitySanitize('default')]
+  #[AustralEntitySanitize('text')]
   #[ORM\Column(name: 'ref_h1', type: 'string', length: 255, nullable: true)]
   protected ?string $refH1 = null;
 
   /**
    * @var string|null
    */
-  #[AustralEntitySanitize('html')]
+  #[AustralEntitySanitize('text')]
   #[ORM\Column(name: 'summary', type: 'text', nullable: true)]
   protected ?string $summary = null;
 

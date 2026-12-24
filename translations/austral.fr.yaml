@@ -27,6 +27,8 @@ dashboard:
       entitled:                                 Créer une page
 
 fieldset:
+  listPresentation:                             Présentation dans les listes
+  heroBanner:                                   Bannière
   contentBlock:                                 Contenu
   content:                                      Valeur
   content_by_domain:                            "Valeur : %domainName%"
@@ -109,3 +111,34 @@ error:
 
 notices:
   page_domain_keyname_renamed:                  "La clé « %keyname% » de la page « %name% » est déjà utilisée dans ce domaine : elle devient « %new% »."
+
+hero_banner:
+  name:                                         Bannière
+  variants:
+    page-image:                                 Image de la page
+    image:                                      Autre image
+    video:                                      Vidéo
+    embed:                                      Page intégrée
+    none:                                       Sans média
+  fields:
+    overtitle:                                  Surtitre
+    subtitle:                                   Sous-titre
+    custom_text:                                Remplacer le résumé de la page
+    text:                                       Texte de la bannière
+    buttons:                                    Boutons
+    button:                                     Bouton
+    image:                                      Image
+    video:                                      Vidéo
+    embed:                                      Page intégrée
+
+# Axis added to content-block-bundle for the hero banner
+content_block:
+  style_axes:
+    media_position:
+      label:                                    Position du média
+      values:
+        full:                                   Plein fond
+        left:                                   Gauche
+        right:                                  Droite
+        top:                                    En haut
+        bottom:                                 En bas

@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Austral\WebsiteBundle\DependencyInjection;
 
+use Austral\ContentBlockBundle\DependencyInjection\Configuration as ContentBlockConfiguration;
+use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\WebsiteBundle\Handler\WebsiteHandler;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
@@ -60,6 +62,38 @@ class Configuration implements ConfigurationInterface
             ->children()
               ->booleanNode('isChoice')->defaultTrue()->end()
               ->scalarNode('path')->isRequired()->cannotBeEmpty()->end()
+            ->end()
+          ->end()
+        ->end()
+        ->arrayNode('page_areas')
+          ->info('Areas of content blocks of the pages, by name, shown in the admin in this order before the content (area "master"); declared in austral_content_block.areas by the bundle')
+          ->useAttributeAsKey('name')
+          ->normalizeKeys(false)
+          ->validate()
+            ->ifTrue(static fn (array $areas): bool => [] !== array_filter(array_keys($areas), static fn (int|string $area): bool => ComponentsInterface::DEFAULT_AREA === $area || 1 !== preg_match(ContentBlockConfiguration::AREA_PATTERN, (string) $area)))
+            ->thenInvalid('The names of "austral_website.page_areas" contain letters, digits, "_" and "-", and are not "'.ComponentsInterface::DEFAULT_AREA.'" (the content of the page): %s')
+          ->end()
+          ->arrayPrototype()
+            ->children()
+              ->scalarNode('label')
+                ->info('Title of the area in the form of the pages: translation key (domain austral) or text, the name of the area by default')
+                ->defaultNull()
+              ->end()
+              ->arrayNode('containers')
+                ->info('Keynames of the containers accepted by the area, every container by default')
+                ->performNoDeepMerging()
+                ->scalarPrototype()->cannotBeEmpty()->end()
+              ->end()
+              ->integerNode('max')
+                ->info('Maximum number of containers of the area, no maximum by default')
+                ->defaultNull()
+                ->min(1)
+              ->end()
+              ->scalarNode('auto')
+                ->info('Keyname of a container added to the area by the editor when it has none, one of its containers: it cannot be removed or moved (e.g. hero-banner)')
+                ->defaultNull()
+                ->cannotBeEmpty()
+              ->end()
             ->end()
           ->end()
         ->end()

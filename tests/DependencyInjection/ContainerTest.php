@@ -29,12 +29,13 @@ use Austral\SeoBundle\Configuration\SeoConfiguration;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\Event\TreePageParentEvent;
 use Austral\SeoBundle\Index\UrlIndex;
+use Austral\SeoBundle\JsonLd\Variable\SiteVariableProviderInterface;
 use Austral\SeoBundle\Protection\ProtectionChecker;
 use Austral\SeoBundle\Routing\UrlResolver;
-use Austral\SeoBundle\Seo\SocialProfileProviderInterface;
 use Austral\ToolsBundle\Services\Debug;
 use Austral\WebsiteBundle\AustralWebsiteBundle;
 use Austral\WebsiteBundle\Bridge\Admin\ConfigAdmin;
+use Austral\WebsiteBundle\Bridge\Admin\HeroBannerFields;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\DashboardListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\PageSortListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\TemplateFormListener;
@@ -175,12 +176,10 @@ final class ContainerTest extends TestCase
   ];
 
   /**
-   * Private aliases of the interfaces of the other bundles implemented by the bundle: the social profiles of
-   * seo-bundle.
+   * Private aliases of the interfaces of the other bundles implemented by the bundle: none (the variables of the site
+   * of seo-bundle are given by a tag, SocialProfileProviderInterface no longer exists).
    */
-  private const array PRIVATE_ALIASES = [
-    SocialProfileProviderInterface::class => SocialNetworks::class,
-  ];
+  private const array PRIVATE_ALIASES = [];
 
   /**
    * @return iterable<string, array{class-string, bool, bool}>
@@ -238,6 +237,9 @@ final class ContainerTest extends TestCase
     self::assertTrue($withAdmin->getDefinition(PageAdmin::class)->hasTag('austral.admin'));
     self::assertTrue($withAdmin->getDefinition(ConfigAdmin::class)->hasTag('austral.admin'));
     self::assertTrue($withAdmin->getDefinition(SocialNetworkAdmin::class)->hasTag('austral.admin'));
+    // The fieldset of the hero banner, shared by the form of the pages and the admins of the application
+    self::assertEquals(new Reference(HeroBannerFields::class), $withAdmin->getDefinition(PageAdmin::class)->getArgument('$heroBannerFields'));
+    self::assertSame('%austral_website.hero_areas%', $withAdmin->getDefinition(HeroBannerFields::class)->getArgument('$heroAreas'));
   }
 
   /**
@@ -263,15 +265,16 @@ final class ContainerTest extends TestCase
   }
 
   /**
-   * The social networks: the provider of the social profiles of seo-bundle (private alias of its interface), the
-   * function austral_social_networks() of Twig (extension and runtime), the services they need.
+   * The social networks: a provider of the variables of the site of seo-bundle (tag austral_seo.site_variable_provider,
+   * priority 0: after domain-bundle, before seo-bundle), the function austral_social_networks() of Twig (extension and
+   * runtime), the services they need.
    */
   public function testTheSocialNetworks(): void
   {
     $container = self::loadExtension();
 
-    self::assertSame(SocialNetworks::class, (string) $container->getAlias(SocialProfileProviderInterface::class));
-    self::assertFalse($container->getAlias(SocialProfileProviderInterface::class)->isPublic());
+    self::assertSame([['priority' => 0]], $container->getDefinition(SocialNetworks::class)->getTag(SiteVariableProviderInterface::TAG));
+    self::assertFalse($container->hasAlias('Austral\\SeoBundle\\Seo\\SocialProfileProviderInterface'), 'No alias of the old interface.');
     self::assertSame([[]], $container->getDefinition(WebsiteExtension::class)->getTag('twig.extension'));
     self::assertSame([[]], $container->getDefinition(WebsiteRuntime::class)->getTag('twig.runtime'));
     $definition = $container->getDefinition(SocialNetworks::class);
@@ -286,10 +289,8 @@ final class ContainerTest extends TestCase
     self::assertSame('%austral.entity.social_network.class%', $entityManager->getArgument('$class'));
     self::assertSame('%kernel.default_locale%', $entityManager->getArgument('$defaultLanguage'));
 
-    // The alias is private: made public here only, to be read from the compiled container
-    $container->getAlias(SocialProfileProviderInterface::class)->setPublic(true);
     $this->compile($container, true);
-    self::assertSame($container->get(SocialNetworks::class), $container->get(SocialProfileProviderInterface::class));
+    self::assertInstanceOf(SocialNetworks::class, $container->get(SocialNetworks::class));
   }
 
   /**
@@ -669,7 +670,7 @@ final class ContainerTest extends TestCase
     ];
     if ($withAdmin)
     {
-      array_push($services, PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageLinkSelectorProvider::class, SocialNetworkAdmin::class, PageSortListener::class);
+      array_push($services, PageAdmin::class, HeroBannerFields::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageLinkSelectorProvider::class, SocialNetworkAdmin::class, PageSortListener::class);
     }
     if ($withAdmin && $withGraphicItems)
     {

@@ -12,6 +12,12 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- Option `auto` of an area of `austral_website.page_areas` (content-block-bundle `austral_content_block.areas`): the recipe adds the hero banner to each page (`hero: { containers: ['hero-banner'], max: 1, auto: hero-banner }`); it cannot be removed or moved, only disabled.
+- Hero banner of the pages: an area of `austral_website.page_areas` that accepts the container `hero-banner` enables its template (`@AustralWebsite/content-block/hero-banner/hero-banner.html.twig`), its data provider (`Hero\HeroBannerProvider`: H1, summary and image of the page), the style axis `media_position` and the command `austral:website:hero-banner`, which creates the container when it does not exist (`Hero\HeroBanner`)
+- Admin, form of a page: the summary and the image have their own fieldset "Presentation in the lists"; the H1 is above the blocks of the hero banner, with the name without hero banner
+- Hero banner of the entities of the application: `Entity\Interfaces\HeroBannerInterface` (`getRefH1OrDefault()`, `getSummary()`, `getImage()`, `getImageAlt()`), extended by `PageInterface` and `PageTranslateInterface`, read by `Hero\HeroBannerProvider` on the owner of the blocks or on its master (image: field `image` of the master). Every area of `austral_content_block.areas` that accepts the container `hero-banner`, whatever its owner, enables the container, and `Hero\HeroBanner` gives it a restriction `<Owner>:all` by owner and by area. Parameter `austral_website.hero_areas`: the areas by short classname of their owner (the pages first)
+- Admin: `Bridge\Admin\HeroBannerFields`, the fieldset of the hero banner (`contentBlock_<area>`, label `fieldset.heroBanner` by default: `refH1`, then the editor of the blocks of the area) of the first area of an object that accepts the container, shared by `PageAdmin` (argument `$heroBannerFields`) and the admins of the application
+- Configuration `austral_website.page_areas`: areas of content blocks of the pages besides the content (e.g. a hero banner), each one with its editor in a fieldset before the content (`label`, `containers` accepted, `max`), declared by the bundle in `austral_content_block.areas` for the class of the pages. Parameter `austral_website.page_areas`; `PageAdmin` gets the argument `$pageAreas`. Requires content-block-bundle 4.0 with the limits of the areas.
 - Admin, sort of the pages: the position of a page is managed by Gedmo Sortable by parent; `PageSortListener` puts back the positions numbered by the action `sort` of admin-bundle and gives the page moved only the position of its next or previous sister (or the end), Gedmo moves the others
 - Admin: the list of the pages is rendered in the layout `list` of list-bundle (nested `div`, the children under their page, no header), as in 3.1, instead of a table
 - Admin: the list of the pages is a sortable tree, as in 3.1: the column `sort` (`ListConfigurator::SORT_COLUMN`) shows the picto of the page (`Austral:Picto`, a class `austral-picto-<name>` of 3.1 read as `austral-picto/<name>`) and, when the user can sort, the handle of the row (not for a homepage), the name takes the rest of the row (`col--fill`), the section `default` has the title "List of the pages" (`pages.list.page.list`). With the rights to sort and to edit, the lists of the tree are one sortable group (`PageAdmin::SORT_GROUP`, one page by move, `data-sortable-form-values` with the parent of the list, confirmation `pages.list.page.move.*`): a page is sorted among its sisters or dropped in the sub-pages of another page; with the right to sort only, among its sisters. The homepage has no handle and is fixed in its list (`data-sortable-fixed`)
@@ -79,8 +85,9 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
   `SocialNetworkTranslate` of the Flex recipe.
 - `SocialNetwork\SocialNetworks` (public alias `austral.website.social_networks`): the active social networks of the
   domain of a URL context and of all the domains, with their `http(s)` URL in the language of the context; an unknown
-  domain gives none. It implements `SocialProfileProviderInterface` of seo-bundle (`twitter:site`, JSON-LD
-  `Organization` of the homepage).
+  domain gives none. It is a `SiteVariableProviderInterface` of seo-bundle (tag `austral_seo.site_variable_provider`,
+  priority 0): `site.sameAs` (the URLs, read by `twitter:site` and the `sameAs` of the JSON-LD `Organization`) and
+  `site.name` (the name of the domain of the site).
 - Twig function `austral_social_networks()` (`Twig\WebsiteExtension`, `Twig\WebsiteRuntime`), returning
   `SocialNetwork\SocialNetworkView` objects (name, key, URL, pictos; URL of the uploaded picto generated on demand by
   `getPictoUrl()`).
@@ -92,6 +99,8 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- Admin: the fieldset `devConfig` of the forms of the pages and the social networks is added by `FormMapper::addDevFieldset()` of form-bundle: always at the top of the form. Requires form-bundle with `FormMapper::addDevFieldset()`
+- **BREAKING** The name, the H1 and the summary of a page are plain texts (rule `text` of entity-bundle): `L'été & co` is saved as typed, and no longer as `L&#039;été &amp; co`; the summary no longer keeps HTML tags. Convert the values already saved, see [UPGRADE-4.0](UPGRADE-4.0.md)
 - **BREAKING** Admin: the alternative text and the name of the file of the image of a page (`imageAlt`, `imageReelname`) and of the picto of a social network (`pictoAlt`, `pictoReelname`) are in the modal of the editor of the file, added by entity-file-bundle (`altField` and `virtualNameField` of `#[UploadParameters]` of `PageTranslate::$image` and `SocialNetwork::$picto`) and shown in the modal of the upload field of design-bundle; `PageAdmin` and `SocialNetworkAdmin` no longer add these inputs next to the upload. Requires entity-file-bundle with `UploadParameters::$altField`
 - Admin: `isHomepage` of a page and `withDomain` of a configuration are `SwitcherField`s of form-bundle instead of `ChoiceField`s with `direction` `vertical` (removed from form-bundle): same choices, colors and rendering
 - Admin module `config/config`: CSV export only (XLSX needs `phpoffice/phpspreadsheet`, which the application does not require).
@@ -140,6 +149,8 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- The closure given to `PageRepository::retrieveByKeyname()` and `ConfigRepository::retrieveByKeyname()` is called
+  directly, as in entity-bundle: a `static` closure is no longer ignored, and `$this` is the object that writes it.
 - No query and no change of an entity when an object is read: the `postLoad` that looked for the parent page of every
   object loaded is removed.
 - The variables cost no query on a page without `%`, and one query otherwise.

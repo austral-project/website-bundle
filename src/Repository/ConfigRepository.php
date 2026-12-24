@@ -32,7 +32,7 @@ class ConfigRepository extends EntityRepository
    * The variable of a key, with its translations and their values by domain.
    *
    * @param string        $keyname
-   * @param \Closure|null $closure called with the query builder (bound to the repository)
+   * @param \Closure|null $closure called with the query builder
    *
    * @return ConfigInterface|null
    *
@@ -45,7 +45,7 @@ class ConfigRepository extends EntityRepository
       ->setParameter('keyname', $keyname);
     if (null !== $closure)
     {
-      $closure->call($this, $queryBuilder);
+      $closure($queryBuilder);
     }
     $config = $queryBuilder->getQuery()->getOneOrNullResult();
 

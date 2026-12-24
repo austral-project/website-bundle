@@ -1,0 +1,22 @@
+# The container "hero-banner" of the pages and of the entities of the application (HeroBannerInterface), loaded when an
+# area of austral_website.page_areas or of austral_content_block.areas accepts it and content-block-bundle is enabled
+# (AustralWebsiteExtension).
+services:
+
+  Austral\WebsiteBundle\Hero\HeroBanner:
+    arguments:
+      $entityManager: '@doctrine.orm.entity_manager'
+      $translator:    '@translator'
+      $areas:         '%austral_website.hero_areas%'
+
+  Austral\WebsiteBundle\Hero\HeroBannerProvider:
+    arguments:
+      $fileLinkGenerator: '@austral.entity_file.link.generator'
+    tags:
+      - { name: austral_content_block.data_provider }
+
+  Austral\WebsiteBundle\Command\HeroBannerCommand:
+    arguments:
+      $heroBanner: '@Austral\WebsiteBundle\Hero\HeroBanner'
+    tags:
+      - { name: console.command, command: 'austral:website:hero-banner' }

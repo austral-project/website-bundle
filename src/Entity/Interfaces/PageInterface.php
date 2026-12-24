@@ -20,13 +20,14 @@ use Doctrine\Common\Collections\Collection;
  * Austral Page Interface.
  *
  * A page of the website: a tree of pages by domain (parent, children, homepage), its translations (name, H1, summary,
- * image) and the classes of the objects listed by the page (entityExtends).
+ * image) and the classes of the objects listed by the page (entityExtends). It owns the container "hero-banner"
+ * (HeroBannerInterface).
  *
  * @extends EntityInterface<object>
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
-interface PageInterface extends EntityInterface
+interface PageInterface extends EntityInterface, HeroBannerInterface
 {
   /**
    * Separator of the classes of entityExtends.

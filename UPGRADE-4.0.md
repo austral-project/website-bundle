@@ -315,6 +315,21 @@ The traits `EntitySocialNetworkTrait` and `EntitySocialNetworkTranslateMasterTra
 and image) are the fields of its URL (seo-bundle). See [Social columns](#social-columns). The accounts of the social
 networks of the site are in website-bundle: see [Social networks](#social-networks-social-network-bundle).
 
+### Texts of a page
+
+The name, the H1 and the summary of a page are saved as typed, not as HTML, and their tags are removed. A template that
+prints them with `|raw` must no longer do it.
+
+> **Warning:** the tags of the summaries already saved (`<p>`, `<br>`...) are removed by the command below. Move the
+> formatted texts to a component of the page first.
+
+Convert the values already saved **once** for the whole project, after a backup of the database (command of entity-bundle):
+
+```bash
+php bin/console austral:entity:decode-text --dry-run
+php bin/console austral:entity:decode-text
+```
+
 ### Parent page of the objects (`entityExtends`)
 
 `WebsitePageParentInterface` extends `TreePageInterface` of seo-bundle and requires
@@ -525,6 +540,25 @@ The tables do not change: once the entities are moved, `doctrine:migrations:diff
 >   ```sql
 >   UPDATE austral_social_network SET domain_id = '<id of the domain>' WHERE domain_id IS NULL;
 >   ```
+
+#### Social networks in seo-bundle (from an earlier 4.x-dev)
+
+Update website-bundle and seo-bundle together: seo-bundle removes `Seo\SocialProfileProviderInterface`, which the
+earlier `SocialNetworks` implemented.
+
+| Earlier 4.x-dev | 4.0 |
+|-----------------|-----|
+| `SocialNetworks implements SocialProfileProviderInterface` | `SocialNetworks implements SiteVariableProviderInterface` (tag `austral_seo.site_variable_provider`, priority 0): `site.sameAs` and `site.name` |
+| alias `Austral\SeoBundle\Seo\SocialProfileProviderInterface` → `SocialNetworks` | removed |
+
+`getSocialProfileUrls()` and `getOrganizationName()` stay public, with the same results.
+
+> **Warning:** a service of the application that injects `Austral\SeoBundle\Seo\SocialProfileProviderInterface`
+> fails when the container is compiled. Inject `SocialNetworks` (`austral.website.social_networks`), or
+> `Austral\SeoBundle\JsonLd\Variable\SiteVariables` for the values of every provider.
+
+The JSON-LD `Organization` of the homepage is no longer produced by seo-bundle: create it in its module "Structured
+data" (see the UPGRADE-4.0 of seo-bundle).
 
 ### Error pages
 

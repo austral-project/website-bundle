@@ -83,8 +83,8 @@ services:
     tags:
       - { name: monolog.logger, channel: austral_website }
 
-  ##### Social networks of the site of a URL context: profiles of seo-bundle (twitter:site, JSON-LD Organization of the
-  ##### homepage; seo receives it lazily) and function austral_social_networks() of the templates
+  ##### Social networks of the site of a URL context: variables of the site of seo-bundle (site.sameAs, site.name of the
+  ##### JSON-LD and of twitter:site; created when seo reads them) and function austral_social_networks() of the templates
   Austral\WebsiteBundle\SocialNetwork\SocialNetworks:
     arguments:
       $socialNetworkEntityManager: '@Austral\WebsiteBundle\EntityManager\SocialNetworkEntityManager'
@@ -93,11 +93,10 @@ services:
       $domainsManagement:          '@Austral\DomainBundle\Services\DomainsManagement'
     tags:
       - { name: kernel.reset, method: reset }
+      - { name: austral_seo.site_variable_provider, priority: 0 }
   austral.website.social_networks:
     alias:  Austral\WebsiteBundle\SocialNetwork\SocialNetworks
     public: true
-  Austral\SeoBundle\Seo\SocialProfileProviderInterface:
-    alias:  Austral\WebsiteBundle\SocialNetwork\SocialNetworks
 
   ##### Twig: the functions are declared by the extension, their work is done by the runtime (created when used)
   Austral\WebsiteBundle\Twig\WebsiteExtension:

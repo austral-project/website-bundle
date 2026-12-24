@@ -98,7 +98,7 @@ final class EntityTest extends WebsiteWebTestCase
     self::assertSame('about', $read->getKeyname());
     self::assertSame('About us', $read->getName());
     self::assertSame('About Austral', $read->getRefH1());
-    self::assertSame('<p>Summary</p>', $read->getSummary());
+    self::assertSame('Summary', $read->getSummary());
     self::assertSame('Alt', $read->getImageAlt());
     self::assertSame('about.png', $read->getImageReelname());
     self::assertSame('landing', $read->getTemplate());

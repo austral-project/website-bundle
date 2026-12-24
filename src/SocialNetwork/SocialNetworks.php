@@ -17,7 +17,8 @@ use Austral\Contracts\Translate\TranslateMasterInterface;
 use Austral\DomainBundle\Services\DomainsManagement;
 use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
-use Austral\SeoBundle\Seo\SocialProfileProviderInterface;
+use Austral\SeoBundle\JsonLd\Variable\SiteVariableProviderInterface;
+use Austral\SeoBundle\JsonLd\Variable\SiteVariables;
 use Austral\WebsiteBundle\Entity\Interfaces\SocialNetworkInterface;
 use Austral\WebsiteBundle\Entity\Interfaces\SocialNetworkTranslateInterface;
 use Austral\WebsiteBundle\EntityManager\SocialNetworkEntityManager;
@@ -38,14 +39,16 @@ use Symfony\Contracts\Service\ResetInterface;
  * neither those of the master domain nor those of all the domains. Without domain (single site), every active social
  * network.
  *
- * It is the SocialProfileProviderInterface of seo-bundle (twitter:site, JSON-LD Organization of the homepage): the
- * profiles are the URLs above, the name of the organization is the name of the domain of the site (the master domain
- * without domain). A virtual domain (the master domain created by domain-bundle when the database has none) or an
- * unknown domain has no name: seo then uses the title suffix of the context.
+ * It is a SiteVariableProviderInterface of seo-bundle (tag austral_seo.site_variable_provider, priority 0), the
+ * variables of the site of the JSON-LD and of twitter:site:
+ * - site.sameAs: the URLs above (seo-bundle reads the X account of twitter:site in them);
+ * - site.name: the name of the domain of the site (the master domain without domain). A virtual domain (the master
+ *   domain created by domain-bundle when the database has none) or an unknown domain has no name: seo then uses the
+ *   title suffix of the context.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
-class SocialNetworks implements SocialProfileProviderInterface, ResetInterface
+class SocialNetworks implements SiteVariableProviderInterface, ResetInterface
 {
   /**
    * Schemes of the URLs kept.
@@ -96,13 +99,43 @@ class SocialNetworks implements SocialProfileProviderInterface, ResetInterface
   /**
    * {@inheritDoc}
    */
+  public function getSiteVariables(): array
+  {
+    return [];
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getSiteValues(UrlContext $context): array
+  {
+    return [
+      SiteVariables::SAME_AS => $this->getSocialProfileUrls($context),
+      SiteVariables::NAME => $this->getOrganizationName($context),
+    ];
+  }
+
+  /**
+   * getSocialProfileUrls
+   * The URLs of the social networks of a context, in their order (site.sameAs).
+   *
+   * @param UrlContext $context
+   *
+   * @return list<string>
+   */
   public function getSocialProfileUrls(UrlContext $context): array
   {
     return array_map(static fn (SocialNetworkLink $link): string => $link->url, $this->links($context));
   }
 
   /**
-   * {@inheritDoc}
+   * getOrganizationName
+   * The name of the domain of the site of a context, the master domain without domain (site.name); null for a
+   * virtual or an unknown domain.
+   *
+   * @param UrlContext $context
+   *
+   * @return string|null
    */
   public function getOrganizationName(UrlContext $context): ?string
   {

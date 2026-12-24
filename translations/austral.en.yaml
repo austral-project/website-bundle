@@ -27,6 +27,8 @@ dashboard:
       entitled:                                 Create a page
 
 fieldset:
+  listPresentation:                             Presentation in the lists
+  heroBanner:                                   Hero banner
   contentBlock:                                 Content
   content:                                      Value
   content_by_domain:                            "Value: %domainName%"
@@ -109,3 +111,34 @@ error:
 
 notices:
   page_domain_keyname_renamed:                  "The key \"%keyname%\" of the page \"%name%\" is already used in this domain: it becomes \"%new%\"."
+
+hero_banner:
+  name:                                         Hero banner
+  variants:
+    page-image:                                 Image of the page
+    image:                                      Another image
+    video:                                      Video
+    embed:                                      Embedded page
+    none:                                       No media
+  fields:
+    overtitle:                                  Overtitle
+    subtitle:                                   Subtitle
+    custom_text:                                Replace the summary of the page
+    text:                                       Text of the banner
+    buttons:                                    Buttons
+    button:                                     Button
+    image:                                      Image
+    video:                                      Video
+    embed:                                      Embedded page
+
+# Axis added to content-block-bundle for the hero banner
+content_block:
+  style_axes:
+    media_position:
+      label:                                    Position of the media
+      values:
+        full:                                   Full background
+        left:                                   Left
+        right:                                  Right
+        top:                                    Top
+        bottom:                                 Bottom

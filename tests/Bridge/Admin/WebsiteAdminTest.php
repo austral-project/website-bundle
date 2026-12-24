@@ -22,6 +22,8 @@ use Austral\WebsiteBundle\Tests\Fixtures\Admin\Entity\User;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Page;
 use Austral\WebsiteBundle\Tests\Fixtures\WebsiteWebTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
@@ -170,6 +172,46 @@ final class WebsiteAdminTest extends WebsiteWebTestCase
     $read = $this->doctrine()->find(Page::class, $orphan->getId());
     self::assertInstanceOf(Page::class, $read);
     self::assertNull($read->getParent(), 'Showing the form writes nothing.');
+  }
+
+  /**
+   * An area of austral_website.page_areas has its own editor of blocks, with its limits, before the content.
+   */
+  public function testTheAreasOfThePages(): void
+  {
+    $homepage = $this->page('Home', 'homepage', ['isHomepage' => true]);
+
+    $crawler = $this->client->request('GET', $this->editUrl($homepage->getId()));
+
+    self::assertResponseIsSuccessful();
+    $editors = $crawler->filter('[data-content-block-editor]');
+    self::assertSame(['form_contentBlocks_hero', 'form_contentBlocks_master'], $editors->each(static fn (Crawler $editor): string => (string) $editor->attr('id')));
+    self::assertSame('1', $editors->first()->attr('data-content-block-max'));
+    self::assertNull($editors->last()->attr('data-content-block-max'));
+    self::assertStringContainsString('Hero banner', $crawler->filter('body')->text());
+
+    // The fields by use: the name, the presentation in the lists, the H1 above the hero banner, the content
+    $names = $crawler->filter('[name="form[name]"], [name="form[summary]"], [name="form[refH1]"], [data-content-block-editor]')
+      ->each(static fn (Crawler $field): string => (string) ($field->attr('name') ?? $field->attr('id')));
+    self::assertSame(['form[name]', 'form[summary]', 'form[refH1]', 'form_contentBlocks_hero', 'form_contentBlocks_master'], $names);
+  }
+
+  /**
+   * The container "hero-banner" (command austral:website:hero-banner) is offered in the area of the hero banner only.
+   */
+  public function testTheHeroBannerIsOfferedInItsArea(): void
+  {
+    $kernel = self::$kernel;
+    self::assertNotNull($kernel);
+    new CommandTester(new Application($kernel)->find('austral:website:hero-banner'))->execute([]);
+    $homepage = $this->page('Home', 'homepage', ['isHomepage' => true]);
+
+    $crawler = $this->client->request('GET', $this->editUrl($homepage->getId()));
+
+    self::assertResponseIsSuccessful();
+    $candidate = (string) $crawler->filter('#form_contentBlocks_hero [data-content-block-candidate]')->attr('data-content-block-candidate');
+    self::assertSame([$candidate], json_decode((string) $crawler->filter('#form_contentBlocks_hero')->attr('data-content-block-places'), true)['root'] ?? null);
+    self::assertSame([], json_decode((string) $crawler->filter('#form_contentBlocks_master')->attr('data-content-block-places'), true)['root'] ?? null);
   }
 
   public function testTheFormOfAVariable(): void

@@ -1,0 +1,51 @@
+{#- Container "hero-banner" of the pages. Semantic HTML only, the styles are those of the project: override it in
+    templates/bundles/AustralWebsiteBundle/content-block/hero-banner/, or change the template of the component.
+    data (HeroBannerProvider): title (H1 of the page), summary, image ({desktop, tablet, mobile, alt}).
+    Variables of a block: block (block.variant: where the media comes from), values, classes, anchor, content. -#}
+<section{% if anchor %} id="{{ anchor }}"{% endif %} class="{{ ('hero-banner media-' ~ block.variant ~ ' ' ~ classes)|trim }}">
+  {%- set media -%}
+    {%- block media -%}
+      {%- if data.image -%}
+        <picture>
+          {%- if data.image.mobile %}<source media="(max-width: 767px)" srcset="{{ data.image.mobile }}">{% endif -%}
+          {%- if data.image.tablet %}<source media="(max-width: 1023px)" srcset="{{ data.image.tablet }}">{% endif -%}
+          <img src="{{ data.image.desktop }}" alt="{{ data.image.alt }}">
+        </picture>
+      {%- elseif values.image -%}
+        <img src="{{ austral_content_block_image_url(values.image) }}" alt="{{ values.image.alt }}">
+      {%- elseif values.video and values.video.embedUrl -%}
+        <iframe src="{{ values.video.embedUrl }}" title="{{ values.video.title }}" allowfullscreen></iframe>
+      {%- elseif values.video -%}
+        <video src="{{ values.video.url }}"{% if values.video.thumbnail %} poster="{{ values.video.thumbnail }}"{% endif %} controls playsinline></video>
+      {%- elseif values.embed -%}
+        <iframe src="{{ values.embed.url }}" title="{{ values.embed.title }}"></iframe>
+      {%- endif -%}
+    {%- endblock -%}
+  {%- endset -%}
+  {% if media is not empty %}<div class="hero-banner-media">{{ media }}</div>{% endif %}
+  <div class="hero-banner-content">
+    {% block title %}
+      {% if values.overtitle %}<p class="hero-banner-overtitle">{{ values.overtitle }}</p>{% endif %}
+      {% if data.title %}<h1 class="hero-banner-title">{{ data.title }}</h1>{% endif %}
+      {% if values.subtitle %}<p class="hero-banner-subtitle">{{ values.subtitle }}</p>{% endif %}
+    {% endblock %}
+    {% block text %}
+      {% if values.custom_text and values.text %}
+        <div class="hero-banner-text">{{ values.text|austral_content_block_wysiwyg }}</div>
+      {% elseif data.summary %}
+        <p class="hero-banner-text">{{ data.summary|nl2br }}</p>
+      {% endif %}
+    {% endblock %}
+    {% block buttons %}
+      {% set buttons = (values.buttons ?? [])|filter(row => row.button and row.button.href) %}
+      {% if buttons is not empty %}
+        <div class="hero-banner-buttons">
+          {% for row in buttons %}
+            <a class="hero-banner-button" href="{{ row.button.href }}"{% if row.button.target %} target="{{ row.button.target }}" rel="{{ row.button.rel }}"{% endif %}>{{ row.button.label }}</a>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endblock %}
+    {{ content }}
+  </div>
+</section>

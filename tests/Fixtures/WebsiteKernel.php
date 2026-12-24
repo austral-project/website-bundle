@@ -45,6 +45,9 @@ use Austral\WebsiteBundle\Tests\Fixtures\Entity\Config;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\ConfigTranslate;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\ConfigValueByDomain;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Domain;
+use Austral\WebsiteBundle\Tests\Fixtures\Entity\JsonLdMapping;
+use Austral\WebsiteBundle\Tests\Fixtures\Entity\JsonLdMappingObject;
+use Austral\WebsiteBundle\Tests\Fixtures\Entity\JsonLdMappingTranslate;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Page;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\PageTranslate;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Password;
@@ -129,8 +132,9 @@ final class WebsiteKernel extends Kernel
    * @param bool                 $withAdmin    admin-bundle and content-block-bundle enabled
    * @param array<string, mixed> $adminModules Configuration of the modules of admin-bundle (austral_admin.modules)
    *                                           merged with the ones of the bundles, e.g. an action disabled
+   * @param bool                 $withCache    cache of cache-bundle and of the content blocks enabled
    */
-  public function __construct(string $environment, bool $debug, private readonly bool $withAdmin = false, private readonly array $adminModules = [])
+  public function __construct(string $environment, bool $debug, private readonly bool $withAdmin = false, private readonly array $adminModules = [], private readonly bool $withCache = false)
   {
     parent::__construct($environment, $debug);
   }
@@ -180,7 +184,7 @@ final class WebsiteKernel extends Kernel
   public function getCacheDir(): string
   {
     // A configuration of the modules has its own container (and database)
-    return sys_get_temp_dir().'/austral-website-tests/cache'.($this->withAdmin ? '-admin' : '').([] !== $this->adminModules ? '-'.md5(serialize($this->adminModules)) : '');
+    return sys_get_temp_dir().'/austral-website-tests/cache'.($this->withAdmin ? '-admin' : '').($this->withCache ? '-cached' : '').([] !== $this->adminModules ? '-'.md5(serialize($this->adminModules)) : '');
   }
 
   /**
@@ -268,6 +272,9 @@ final class WebsiteKernel extends Kernel
       $container->setParameter('austral.entity.redirection.class', Redirection::class);
       $container->setParameter('austral.entity.password_list.class', PasswordList::class);
       $container->setParameter('austral.entity.password.class', Password::class);
+      $container->setParameter('austral.entity.json_ld_mapping.class', JsonLdMapping::class);
+      $container->setParameter('austral.entity.json_ld_mapping_translate.class', JsonLdMappingTranslate::class);
+      $container->setParameter('austral.entity.json_ld_mapping_object.class', JsonLdMappingObject::class);
 
       $container->loadFromExtension('framework', [
         'secret' => 'test',
@@ -305,7 +312,7 @@ final class WebsiteKernel extends Kernel
         'orm' => self::nativeLazyObjects() + ['mappings' => $mappings] + ([] !== $resolveTargetEntities ? ['resolve_target_entities' => $resolveTargetEntities] : []),
       ]);
       $container->loadFromExtension('austral_http', ['env' => ['list' => ['prod', 'preprod']]]);
-      $container->loadFromExtension('austral_cache', ['enabled' => false]);
+      $container->loadFromExtension('austral_cache', ['enabled' => $this->withCache]);
       $container->loadFromExtension('austral_domain', ['cache' => false]);
       $container->loadFromExtension('austral_seo', [
         'languages' => ['en'],
@@ -313,6 +320,7 @@ final class WebsiteKernel extends Kernel
       ]);
       $container->loadFromExtension('austral_website', [
         'handler' => TestWebsiteHandler::class,
+        'page_areas' => ['hero' => ['label' => 'Hero banner', 'containers' => ['hero-banner'], 'max' => 1]],
         'templates' => [
           'default' => ['path' => '@WebsiteTest/page.html.twig'],
           'landing' => ['path' => '@WebsiteTest/page.html.twig'],
@@ -417,6 +425,8 @@ final class WebsiteKernel extends Kernel
       $container->loadFromExtension('austral_admin', ['build' => __DIR__.'/build/entrypoints.json'] + ([] !== $this->adminModules ? ['modules' => $this->adminModules] : []));
       $container->loadFromExtension('austral_entity_file', ['private' => ['path' => sys_get_temp_dir().'/austral-website-tests/storage']]);
       $container->loadFromExtension('austral_content_block', [
+        'cache' => ['enabled' => $this->withCache],
+        'template_namespaces' => ['WebsiteTest'],
         'entities' => [
           'component' => ContentBlock\Component::class,
           'component_value' => ContentBlock\ComponentValue::class,

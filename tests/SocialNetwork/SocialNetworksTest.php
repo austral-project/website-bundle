@@ -15,6 +15,7 @@ namespace Austral\WebsiteBundle\Tests\SocialNetwork;
 
 use Austral\DomainBundle\Services\DomainsManagement;
 use Austral\SeoBundle\Context\UrlContext;
+use Austral\SeoBundle\JsonLd\Variable\SiteVariables;
 use Austral\SeoBundle\Seo\SocialProfiles;
 use Austral\WebsiteBundle\SocialNetwork\SocialNetworkLink;
 use Austral\WebsiteBundle\SocialNetwork\SocialNetworks;
@@ -174,8 +175,8 @@ final class SocialNetworksTest extends WebsiteWebTestCase
   }
 
   /**
-   * seo-bundle reads the social profiles of the site through SocialNetworks (alias of SocialProfileProviderInterface):
-   * the X account of twitter:site, the URLs of sameAs.
+   * seo-bundle reads the social profiles of the site through SocialNetworks (a provider of the variables of the site,
+   * tag austral_seo.site_variable_provider): the X account of twitter:site, the URLs of site.sameAs, the name.
    */
   public function testTheSocialProfilesOfSeoBundle(): void
   {
@@ -189,6 +190,32 @@ final class SocialNetworksTest extends WebsiteWebTestCase
     self::assertSame(['https://x.com/site_a'], $profiles->urls($context));
     self::assertSame('@site_a', $profiles->twitterAccount($context));
     self::assertSame('Site A', $profiles->organizationName($context));
+  }
+
+  /**
+   * The variables of the site given to seo-bundle (site.sameAs, site.name): the profiles of the domain of the context
+   * in their order, the name of the domain; nothing for a virtual master domain; no variable added to the list.
+   */
+  public function testTheVariablesOfTheSite(): void
+  {
+    $master = $this->domain('www.site-a.test', ['isMaster' => true, 'name' => 'Site A']);
+    $this->socialNetwork('Script', ['en' => 'javascript:alert(1)'], ['domainId' => $master->getId()]);
+    $this->socialNetwork('X', ['en' => 'https://x.com/site_a'], ['domainId' => $master->getId()]);
+    $this->socialNetwork('Facebook', ['en' => 'https://www.facebook.com/site_a'], ['domainId' => $master->getId()]);
+    $socialNetworks = $this->socialNetworks();
+    $context = new UrlContext($master->getId(), 'en');
+
+    self::assertSame([], $socialNetworks->getSiteVariables());
+    self::assertSame([
+      SiteVariables::SAME_AS => ['https://x.com/site_a', 'https://www.facebook.com/site_a'],
+      SiteVariables::NAME => 'Site A',
+    ], $socialNetworks->getSiteValues($context));
+    self::assertSame($socialNetworks->getSocialProfileUrls($context), $socialNetworks->getSiteValues($context)[SiteVariables::SAME_AS]);
+
+    $variables = static::getContainer()->get(SiteVariables::class);
+    self::assertInstanceOf(SiteVariables::class, $variables);
+    self::assertSame('Site A', $variables->getValue($context, SiteVariables::NAME));
+    self::assertSame(['https://x.com/site_a', 'https://www.facebook.com/site_a'], $variables->getValue($context, SiteVariables::SAME_AS));
   }
 
   /**

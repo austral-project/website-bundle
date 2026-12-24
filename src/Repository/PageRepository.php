@@ -42,7 +42,7 @@ class PageRepository extends EntityRepository
    * The page of a key, with its translations.
    *
    * @param string        $keyname
-   * @param \Closure|null $closure called with the query builder (bound to the repository)
+   * @param \Closure|null $closure called with the query builder
    *
    * @return PageInterface|null
    *
@@ -56,7 +56,7 @@ class PageRepository extends EntityRepository
       ->setParameter('keyname', $keyname);
     if (null !== $closure)
     {
-      $closure->call($this, $queryBuilder);
+      $closure($queryBuilder);
     }
     $page = $queryBuilder->getQuery()->getOneOrNullResult();
 

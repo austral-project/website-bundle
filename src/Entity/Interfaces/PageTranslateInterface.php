@@ -18,13 +18,14 @@ use Austral\Contracts\Entity\EntityInterface;
 /**
  * Austral Page Translate Interface.
  *
- * The translation of a page: its name, H1, summary and image, and its content blocks.
+ * The translation of a page: its name, H1, summary and image, and its content blocks; the owner of the blocks of the
+ * container "hero-banner" (HeroBannerInterface).
  *
  * @extends EntityInterface<object>
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
-interface PageTranslateInterface extends EntityInterface
+interface PageTranslateInterface extends EntityInterface, HeroBannerInterface
 {
   /**
    * getName

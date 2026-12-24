@@ -121,6 +121,9 @@ austral_website:
     # isChoice: offered in the admin
     templates:
         default: { isChoice: true, path: '@AustralWebsite/page/page.html.twig' }
+
+    # Areas of content blocks of the pages, by name, before their content (area "master"); none by default
+    page_areas: []
 ```
 
 - `handler`: set the handler of your application (`App\Handler\WebsiteHandler` in the recipe). The service must exist:
@@ -136,6 +139,21 @@ austral_website:
         default:  { path: 'front/page.html.twig' }
         landing:  { path: 'front/landing.html.twig' }
         search:   { isChoice: false, path: 'front/search.html.twig' }
+```
+
+- `page_areas`: each area has its own editor of blocks in the form of the pages, in a fieldset before the content. The
+  bundle declares it in `austral_content_block.areas` for the class of the pages: do not declare it again. `label` is
+  the title of the fieldset (a translation key of the domain `austral` or a text, the name of the area by default),
+  `containers` the keynames of the containers accepted (every container by default), `max` their maximum number (no
+  maximum by default), `auto` a container that the editor adds to each page and that cannot be removed or moved (one of
+  `containers`). A name contains letters, digits, `_` and `-`, and is not `master`. See
+  [Areas of the pages](#areas-of-the-pages).
+
+```yaml
+austral_website:
+    page_areas:
+        hero: { containers: ['hero-banner'], max: 1, auto: hero-banner }
+        sidebar: { label: 'Sidebar' }
 ```
 
 The label of a template in the admin is the translation key `choices.templates.<name>` of the domain `austral`.
@@ -186,6 +204,156 @@ below) and the variables added by the handler:
 </body>
 </html>
 ```
+
+### Areas of the pages
+
+An area of `austral_website.page_areas` is rendered where the template of the page calls it, e.g. a hero banner always
+at the top, whatever the content of the page:
+
+```twig
+{{ austral_content_block(currentPage, 'hero') }}
+{{ austral_content_block(currentPage, 'master') }}
+```
+
+An area without block renders nothing. As the content, its blocks are saved by language (`PageTranslate`). The
+containers are components of content-block-bundle, with their fields, variants, styles and templates; the bundle gives
+the one of the [hero banner](#hero-banner).
+
+### Hero banner
+
+The hero banner is an area of content blocks at the top of the page, limited to one container `hero-banner`:
+
+```yaml
+# config/packages/austral_website.yaml
+austral_website:
+    page_areas:
+        hero: { containers: [hero-banner], max: 1, auto: hero-banner }
+```
+
+An area that accepts `hero-banner` enables the container: its template, its data, the style axis `media_position` and the
+command that creates it. A container is an entity of content-block-bundle: create it once, in the default language of
+the application (a container that exists is never changed, the command can be run at each deployment).
+
+```bash
+php bin/console austral:website:hero-banner
+```
+
+With `auto: hero-banner`, the editor of each page adds the banner first in the area, once the container exists: it is
+saved with the page and cannot be removed or moved; to show the page without banner, disable the block.
+
+The page keeps what presents it elsewhere, the banner only its own settings:
+
+| | From the page | In the banner |
+|---|---|---|
+| H1 | `refH1`, the name without H1 | - |
+| Text | its summary | `custom_text`: the field `text` instead (empty: no text) |
+| Media | its image (variant `page-image`, the default) | variants `image`, `video`, `embed`, `none` |
+| Other | - | `overtitle`, `subtitle`, `buttons` (3 at most), blocks of the category `text`, axes `align` and `media_position` (`full`, `left`, `right`, `top`, `bottom`) |
+
+The data of the page are read at each render, out of the cache of the content blocks. In the form of a page, the H1 is
+above the blocks of the banner. The fields, the axes and the accepted blocks are changed in the module "Editor
+Component" of the admin.
+
+A page can have no banner: its template then gives the H1.
+
+```twig
+{% set hero %}{{ austral_content_block(currentPage, 'hero') }}{% endset %}
+{{ hero }}
+{% if hero is empty %}<h1>{{ currentPage.refH1OrDefault }}</h1>{% endif %}
+```
+
+The template of the bundle is semantic HTML without style. Override it in
+`templates/bundles/AustralWebsiteBundle/content-block/hero-banner/hero-banner.html.twig` (blocks `media`, `title`, `text`
+and `buttons`).
+
+In the form of a page, the H1 is in the fieldset of the first area that accepts `hero-banner`; the other ones are shown
+as any area.
+
+#### Hero banner of an entity of the application
+
+An entity of the application with its own module of admin and its own URLs (e.g. the projects of a portfolio) has a
+hero banner as the pages:
+
+1. The entity implements `HeroBannerInterface`: the H1 (its name without H1), the summary and the image of the banner.
+   When the blocks are saved by language, the banner reads the translation when it implements the interface, its
+   master otherwise. The image is the field `image` of the master, a `FileInterface` of entity-file-bundle, with the
+   croppers `desktop`, `tablet` and `mobile` as the image of the pages. The form edits its `refH1`.
+
+```php
+namespace App\Entity;
+
+use Austral\Contracts\File\FileInterface;
+use Austral\EntityBundle\Entity\Entity;
+use Austral\WebsiteBundle\Entity\Interfaces\HeroBannerInterface;
+
+class Project extends Entity implements HeroBannerInterface, FileInterface /* , ... */
+{
+  public function getRefH1OrDefault(): ?string
+  {
+    return $this->refH1 ?: $this->name;
+  }
+
+  // getSummary(), getImage(), getImageAlt()
+}
+```
+
+2. Its area is declared in `austral_content_block.areas`, by the short classname of the entity, and accepts the container
+   `hero-banner` (any area of any owner that accepts it enables the container):
+
+```yaml
+# config/packages/austral_content_block.yaml
+austral_content_block:
+    areas:
+        Project:
+            hero: { containers: [hero-banner], max: 1, auto: hero-banner }
+```
+
+3. Its admin adds the fieldset of the hero banner with `HeroBannerFields` (`fieldset.heroBanner`, or the label given):
+   the H1, then the editor of the blocks of the area. Without area of the hero banner, nothing is added and the form
+   gives the H1.
+
+```yaml
+# config/services.yaml
+App\Admin\ProjectAdmin:
+    arguments:
+        $heroBannerFields: '@Austral\WebsiteBundle\Bridge\Admin\HeroBannerFields'
+    tags:
+        - { name: austral.admin }
+```
+
+```php
+use Austral\AdminBundle\Admin\Admin;
+use Austral\AdminBundle\Event\FormAdminEvent;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
+use Austral\FormBundle\Field\TextField;
+use Austral\WebsiteBundle\Bridge\Admin\HeroBannerFields;
+
+class ProjectAdmin extends Admin
+{
+  public function __construct(private readonly HeroBannerFields $heroBannerFields)
+  {
+  }
+
+  public function configureFormMapper(FormAdminEvent $event): void
+  {
+    $mapper = $event->getMapper();
+    $general = $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
+      ->add(TextField::create('name'));
+    if (null === $this->heroBannerFields->configure($mapper, $event->getObject()))
+    {
+      $general->add($this->heroBannerFields->refH1Field());
+    }
+    $mapper->addFieldset('contentBlock', 'fieldset.contentBlock')
+      ->add(ContentBlockField::create());
+  }
+}
+```
+
+4. Its template renders the area: `{{ austral_content_block(project, 'hero') }}`.
+
+The command `austral:website:hero-banner` gives the container a restriction `<Owner>:all` by area that accepts it
+(parameter `austral_website.hero_areas`: the areas by short classname of their owner). A container that exists is never
+changed: for an area added later, add its restriction in the module "Editor Component" of the admin.
 
 ### Handler
 
@@ -551,11 +719,18 @@ picto). A footer:
 `{{ socialNetwork.url }}` is escaped by Twig, as every value: never add `|raw`. Only `http(s)` URLs are given, so a
 `javascript:` URL saved in 3.1 is never written in a link.
 
-`SocialNetworks` is also the `SocialProfileProviderInterface` of seo-bundle (alias of the interface): the profiles of a
-context are the URLs above, and the name of the organization is the name of the domain of the site (the master domain on
-a single site). A virtual domain (the master domain created by domain-bundle when the database has none) or an unknown
-domain has no name: seo-bundle then uses the title suffix of the context. seo-bundle writes `twitter:site` and the
-JSON-LD `Organization` of the homepage (`sameAs`) from them; see its README.
+`SocialNetworks` is also a `SiteVariableProviderInterface` of seo-bundle (tag `austral_seo.site_variable_provider`,
+priority 0): it gives two variables of the site of a context.
+
+- `site.sameAs`: the URLs above. seo-bundle reads the `@account` of `twitter:site` in them, and they are the `sameAs`
+  of the `Organization` by default.
+- `site.name`: the name of the domain of the site (the master domain on a single site). A virtual domain (the master
+  domain created by domain-bundle when the database has none) or an unknown domain has no name: seo-bundle then uses
+  the title suffix of the context. With domain-bundle, the name of the domain given by domain-bundle (priority 10)
+  comes first.
+
+The `Organization` of the homepage is set in the module "Structured data" of seo-bundle; see its README.
+`getSocialProfileUrls()` and `getOrganizationName()` stay public.
 
 ### Copy of a page
 
@@ -600,6 +775,8 @@ When admin-bundle 4 is installed, the bridge `src/Bridge/Admin/` adds:
   or one of its descendants cannot be its parent. The key, the picto and `entityExtends` are shown to the root users
   only; a page without key gets `<name>-<id>`. The SEO of the URLs is added by seo-bundle.
 - The form of every object using `EntityTemplateTrait` gets the choice of its template (templates with `isChoice`).
+- `HeroBannerFields` (private service, injected by its class name) adds the fieldset of the hero banner to the form of a
+  page and to the forms of the application: see [Hero banner of an entity of the application](#hero-banner-of-an-entity-of-the-application).
 - The dashboard gets the button "Create a page" for the users who can create a page (the choice of the domain on a site
   with several domains).
 - The keys and the routes of the modules of 3.1 are kept, so are their roles (`ROLE_PAGE...`, `ROLE_CONFIG_CONFIG...`).
