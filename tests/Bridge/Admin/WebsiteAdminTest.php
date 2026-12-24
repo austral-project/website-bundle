@@ -232,7 +232,10 @@ final class WebsiteAdminTest extends WebsiteWebTestCase
     $crawler = $this->client->request('GET', '/austral-admin/');
 
     self::assertResponseIsSuccessful();
-    self::assertGreaterThan(0, $crawler->filter('a[href^="'.self::PAGES_MODULE.'"]')->count());
+    $action = $crawler->filter('.austral-admin-dashboard-block--actions a.austral-admin-dashboard-action--page');
+    self::assertCount(1, $action, 'An action of the admin.');
+    self::assertStringStartsWith(self::PAGES_MODULE, (string) $action->attr('href'));
+    self::assertSame('Create a page', $action->filter('.entitled')->text());
   }
 
   /**

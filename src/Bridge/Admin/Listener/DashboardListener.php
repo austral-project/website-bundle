@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\WebsiteBundle\Bridge\Admin\Listener;
 
+use Austral\AdminBundle\Dashboard\Action;
 use Austral\AdminBundle\Event\DashboardEvent;
 use Austral\AdminBundle\Module\ModuleAction;
 use Austral\AdminBundle\Module\ModuleRegistry;
@@ -22,22 +23,17 @@ use Austral\AdminBundle\Security\ModuleAccess;
 /**
  * Austral Dashboard Listener.
  *
- * Block "website" of the dashboard: the button "Create a page" of 3.1, for the users who can create a page. On a
- * site with several domains, the button opens the choice of the domain of the module of the pages.
+ * Action "page" of the dashboard: the button "Create a page" of 3.1, for the users who can create a page. On a site
+ * with several domains, the button opens the choice of the domain of the module of the pages.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
 final class DashboardListener
 {
   /**
-   * Name of the block of the dashboard.
+   * Key of the action of the dashboard.
    */
-  public const string BLOCK = 'website';
-
-  /**
-   * Template of the block of the dashboard.
-   */
-  public const string TEMPLATE = '@AustralWebsite/admin/dashboard/dashboard.html.twig';
+  public const string ACTION = 'page';
 
   /**
    * Key of the module of the pages.
@@ -74,9 +70,6 @@ final class DashboardListener
       return;
     }
     $url = $definition->hasVariants() ? $this->adminUrls->definition($definition) : $this->adminUrls->definition($definition, ModuleAction::CREATE);
-    $event->addBlock(self::BLOCK, self::TEMPLATE, [
-      'url' => $url,
-      'picto' => $definition->getPicto(),
-    ], 5);
+    $event->addAction(new Action(self::ACTION, 'dashboard.actions.createPage.entitled', $url, $definition->getPicto(), [], 10));
   }
 }

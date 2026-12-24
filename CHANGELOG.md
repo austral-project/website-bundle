@@ -99,6 +99,7 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- Dashboard: "Create a page" is an action of the admin (`DashboardEvent::addAction()`, keyname `page`); it is shown again (the button of the block `website` was not rendered); the constants `DashboardListener::BLOCK` and `TEMPLATE` are replaced by `ACTION`.
 - **BREAKING** The setters of `Page`, `Config` and `SocialNetwork` that write in the translation (`setName()`, `setImage()`, `setContentText()`, `setUrl()`…) throw a `\LogicException` when the entity has translations but none in its current language, or when no language is chosen (a command, a worker): the value was lost without any error. Choose the language with `setCurrentLanguage()`, or add the translation with `createNewTranslateByLanguage()`. Requires entity-translate-bundle with `EntityTranslateMasterTrait::getTranslateForWrite()`
 - Admin: the fieldset `devConfig` of the forms of the pages and the social networks is added by `FormMapper::addDevFieldset()` of form-bundle: always at the top of the form. Requires form-bundle with `FormMapper::addDevFieldset()`
 - **BREAKING** The name, the H1 and the summary of a page are plain texts (rule `text` of entity-bundle): `L'été & co` is saved as typed, and no longer as `L&#039;été &amp; co`; the summary no longer keeps HTML tags. Convert the values already saved, see [UPGRADE-4.0](UPGRADE-4.0.md)
@@ -162,6 +163,7 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Removed
 
+- The template `admin/dashboard/dashboard.html.twig` (block `website` of the dashboard).
 - **BREAKING** `Tracking`, `TrackingTranslate`, their interfaces, repositories, entity manager
   (`austral.entity_manager.tracking`), admin (module `config/tracking`) and skeletons. The tables
   `austral_website_tracking` and `austral_website_tracking_translate` are left to the project (see UPGRADE-4.0).
