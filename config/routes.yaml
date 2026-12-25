@@ -1,6 +1,6 @@
 # Routes of website-bundle, imported by the application without prefix and AFTER its own routes, at the end of
 # config/routes.yaml (the files of config/routes/ are loaded before it; the Flex recipe adds the import there): the
-# route of the pages takes every path that has no "_" (as in 3.1).
+# route of the pages takes every path that does not start with "_" (the paths of Symfony: _profiler, _wdt, _error...).
 #
 #   # config/routes.yaml (last lines)
 #   austral_website:
@@ -20,7 +20,7 @@ austral_website_page:
   path:         /{slug}
   controller:   Austral\WebsiteBundle\Controller\WebsiteController::page
   requirements:
-    slug:       "^((?!_).)*"
+    slug:       '(?!_).+'
   defaults:
     _austral_http_event:  Austral\WebsiteBundle\Event\WebsiteHttpEvent
     _austral_page:        true

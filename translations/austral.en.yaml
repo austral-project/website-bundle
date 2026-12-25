@@ -53,9 +53,11 @@ fields:
     entitled:                                   Text content
   contentBoolean:
     entitled:                                   Boolean value
+  type:
+    entitled:                                   Type
   internalLink:
     entitled:                                   Internal link
-    information:                                "Key of the linked object (<class>:<id>, given in the developer configuration of its form) or ROUTE_<route>"
+    information:                                "Linked object: <class>:<id>, for example Page:5f0c… (the id is in the address of its form), or ROUTE_<route>"
   homepage:
     entitled:                                   Homepage
   entityExtends:
@@ -98,6 +100,9 @@ choices:
 errors:
   not_null:                                     This value is required.
   page_parent_cycle:                            A page cannot be under itself or under one of its sub-pages.
+  page_has_children:                            "The page \"%name%\" has sub-pages. Move or delete its sub-pages first."
+  page_homepage_unique:                         "This site already has a homepage: \"%name%\"."
+  config_keyname_unique:                        "The key \"%keyname%\" is already used by another variable."
   page_domain_parent:                           "The page \"%name%\" cannot go to this domain: its parent page \"%parent%\" is in another site."
   page_domain_parent_unattached:                "The page \"%name%\" is under the page \"%parent%\", which is not attached to a domain: attach the parent page first."
   page_domain_child:                            "The sub-page \"%name%\" of \"%parent%\" is in another site: move it before attaching its parent page."

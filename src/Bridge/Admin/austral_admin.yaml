@@ -8,7 +8,8 @@
 #         children:
 #           config: { enabled: false }
 #
-# The keys and the routes of the 3.1 are kept, so the roles too: ROLE_PAGE, ROLE_PAGE_EDIT, ROLE_CONFIG_CONFIG...
+# The keys and the routes of the 3.1 are kept, so the roles too: ROLE_PAGES_MANAGE, ROLE_PAGES_MANAGE_EDIT,
+# ROLE_CONFIG_CONFIG...
 # The module "config/tracking" of the 3.1 is removed. The module "config/social_network" replaces the module
 # "config_social/social_network" of social-network-bundle 3.1, with the same route (config/social-network), so the
 # same roles: ROLE_CONFIG_SOCIAL_NETWORK...

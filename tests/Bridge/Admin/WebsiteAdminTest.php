@@ -18,7 +18,9 @@ use Austral\WebsiteBundle\Bridge\Admin\ConfigAdmin;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\DashboardListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\TemplateFormListener;
 use Austral\WebsiteBundle\Bridge\Admin\PageAdmin;
+use Austral\WebsiteBundle\Entity\Interfaces\PageInterface;
 use Austral\WebsiteBundle\Tests\Fixtures\Admin\Entity\User;
+use Austral\WebsiteBundle\Tests\Fixtures\Entity\Config;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Page;
 use Austral\WebsiteBundle\Tests\Fixtures\WebsiteWebTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -224,6 +226,101 @@ final class WebsiteAdminTest extends WebsiteWebTestCase
   }
 
   /**
+   * A page without key gets "<name>-<id>" in the length of the column, with its whole identifier.
+   */
+  public function testTheKeyOfAPageWithALongName(): void
+  {
+    $this->page('Home', 'homepage', ['isHomepage' => true]);
+
+    $this->submit(self::PAGES.'/new', ['form[name]' => str_repeat('Été ', 60)]);
+
+    self::assertResponseRedirects();
+    $page = $this->doctrine()->getRepository(Page::class)->findOneBy(['isHomepage' => false]);
+    self::assertInstanceOf(Page::class, $page);
+    self::assertStringStartsWith('ete-ete-', (string) $page->getKeyname());
+    self::assertStringEndsWith("-{$page->getId()}", (string) $page->getKeyname());
+    self::assertLessThanOrEqual(PageInterface::KEYNAME_MAX_LENGTH, \strlen((string) $page->getKeyname()));
+  }
+
+  /**
+   * One homepage by site: another page cannot become the homepage, the homepage itself is saved.
+   */
+  public function testASecondHomepageIsRefused(): void
+  {
+    $homepage = $this->page('Home', 'homepage', ['isHomepage' => true]);
+    $about = $this->page('About us', 'about', ['parent' => $homepage]);
+
+    foreach ([self::PAGES.'/new', $this->editUrl($about->getId())] as $url)
+    {
+      $this->submit($url, ['form[name]' => 'Second', 'form[isHomepage]' => '1']);
+
+      self::assertResponseStatusCodeSame(422);
+      self::assertStringContainsString('This site already has a homepage: "Home".', $this->text());
+    }
+    $this->doctrine()->clear();
+    self::assertCount(1, $this->doctrine()->getRepository(Page::class)->findBy(['isHomepage' => true]));
+
+    $this->submit($this->editUrl($homepage->getId()), ['form[name]' => 'Welcome']);
+    self::assertResponseRedirects();
+  }
+
+  public function testTheFirstHomepageIsAccepted(): void
+  {
+    $this->submit(self::PAGES.'/new', ['form[name]' => 'Home', 'form[isHomepage]' => '1']);
+
+    self::assertResponseRedirects();
+    self::assertCount(1, $this->doctrine()->getRepository(Page::class)->findBy(['isHomepage' => true]));
+  }
+
+  /**
+   * The homepage that is no longer one: it is never its own parent.
+   */
+  public function testAHomepageIsNeverItsOwnParent(): void
+  {
+    $homepage = $this->page('Home', 'homepage', ['isHomepage' => true]);
+
+    $this->submit($this->editUrl($homepage->getId()), ['form[isHomepage]' => '0']);
+
+    self::assertResponseRedirects();
+    $this->doctrine()->clear();
+    $page = $this->doctrine()->find(Page::class, $homepage->getId());
+    self::assertInstanceOf(Page::class, $page);
+    self::assertFalse($page->getIsHomepage());
+    self::assertNull($page->getParent());
+  }
+
+  /**
+   * The key of a variable is unique: the key saved is checked, typed or made from the name.
+   */
+  public function testTheKeyOfAnotherVariableIsRefused(): void
+  {
+    $this->submit(self::CONFIGS.'/new', ['form[name]' => 'Phone number', 'form[type]' => 'text']);
+    self::assertResponseRedirects();
+
+    foreach (['form[name]' => 'Phone  Number', 'form[keyname]' => 'Phone Number'] as $field => $value)
+    {
+      $this->submit(self::CONFIGS.'/new', [$field => $value, 'form[type]' => 'text'] + ['form[name]' => 'Other']);
+
+      self::assertResponseStatusCodeSame(422);
+      self::assertStringContainsString('The key "phone-number" is already used by another variable.', $this->text());
+    }
+    $this->doctrine()->clear();
+    $configs = $this->doctrine()->getRepository(Config::class)->findAll();
+    self::assertCount(1, $configs);
+
+    $this->submit(self::CONFIGS.'/'.$configs[0]->getId().'/edit', ['form[contentText]' => '01 02 03 04 05']);
+    self::assertResponseRedirects();
+  }
+
+  public function testTheTextsOfTheFormOfAVariable(): void
+  {
+    $this->client->request('GET', self::CONFIGS.'/new');
+
+    self::assertResponseIsSuccessful();
+    self::assertStringNotContainsString('fields.type.entitled', $this->text());
+  }
+
+  /**
    * The button "Create a page" of 3.1, now in the bridge: the module has a variant by domain, so the button opens the
    * module, where the domain is chosen (DashboardListener).
    */
@@ -236,6 +333,38 @@ final class WebsiteAdminTest extends WebsiteWebTestCase
     self::assertCount(1, $action, 'An action of the admin.');
     self::assertStringStartsWith(self::PAGES_MODULE, (string) $action->attr('href'));
     self::assertSame('Create a page', $action->filter('.entitled')->text());
+  }
+
+  /**
+   * submit
+   * Sends the form of a page of the admin with some values.
+   *
+   * @param string                $url
+   * @param array<string, string> $values
+   *
+   * @return void
+   */
+  private function submit(string $url, array $values): void
+  {
+    $this->doctrine()->clear();
+    $crawler = $this->client->request('GET', $url);
+    self::assertResponseIsSuccessful();
+    $form = $crawler->filter('[name="form[name]"]')->closest('form')?->form();
+    self::assertNotNull($form);
+    $this->doctrine()->clear();
+
+    $this->client->submit($form->setValues($values));
+  }
+
+  /**
+   * text
+   * The text of the page shown.
+   *
+   * @return string
+   */
+  private function text(): string
+  {
+    return $this->client->getCrawler()->filter('body')->text();
   }
 
   /**

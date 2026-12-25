@@ -39,7 +39,8 @@ use Symfony\Contracts\Service\ResetInterface;
  * nl2br(); the name of the domain and an added text are escaped (htmlspecialchars() then nl2br()); an
  * image or a file is the URL of its file; an internal link is the URL of the linked object (LinkResolverInterface of
  * seo-bundle) or of a route ("ROUTE_<route>"); a function is the value given by the listener of
- * ConfigVariableFunctionEvent (not escaped). The values are forgotten between two requests (kernel.reset).
+ * ConfigVariableFunctionEvent (not escaped). With values by domain, a value left empty on a language domain is the one of
+ * its site; "domain.name" is the host of the request without domain in the database. The values are forgotten between two requests (kernel.reset).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -233,14 +234,17 @@ class ConfigVariable implements ResetInterface
    */
   private function load(): array
   {
-    $language = $this->urlContextProvider->getCurrentContext()->language;
+    $context = $this->urlContextProvider->getCurrentContext();
+    $language = $context->language;
     $domain = $this->domainsManagement->getCurrentDomain();
     $domainId = $domain?->getId();
+    // The site of a language domain
+    $siteDomainId = $domain?->getIsTranslate() ? $domain->getMaster()?->getId() : null;
 
     $variables = [];
     if (null !== $domain)
     {
-      $variables[self::VARIABLE_DOMAIN_NAME] = $this->variable(self::VARIABLE_DOMAIN_NAME, self::VARIABLE_DOMAIN_NAME, ConfigType::VALUE_TEXT, $this->escape($domain->getName()), null);
+      $variables[self::VARIABLE_DOMAIN_NAME] = $this->variable(self::VARIABLE_DOMAIN_NAME, self::VARIABLE_DOMAIN_NAME, ConfigType::VALUE_TEXT, $this->escape($domain->getIsVirtual() ? $this->urlContextProvider->getHost($context) : $domain->getName()), null);
     }
     $variables = array_merge($variables, $this->added);
     $this->added = [];
@@ -262,27 +266,52 @@ class ConfigVariable implements ResetInterface
       if ($config->getWithDomain() && null !== $domainId)
       {
         $values = $translate?->getValueByDomainId($domainId);
+        $siteValues = null !== $siteDomainId ? $translate?->getValueByDomainId($siteDomainId) : null;
         $fileHolder = $values;
       }
       else
       {
         $values = $translate;
+        $siteValues = null;
         $fileHolder = $config instanceof FileInterface ? $config : null;
       }
 
       foreach ($type->variables($keyname, (string) $config->getName()) as $key => $definition)
       {
+        $fromSite = null !== $siteValues && !$this->hasValue($definition['type'], $values);
+        $holder = $fromSite ? $siteValues : $fileHolder;
         $variables[$key] = $this->variable(
           $key,
           $definition['label'],
           $definition['type'],
-          $this->value($definition['type'], $config, $values, $fileHolder),
-          $fileHolder ?? $config,
+          $this->value($definition['type'], $config, $fromSite ? $siteValues : $values, $holder),
+          $holder ?? $config,
         );
       }
     }
 
     return $variables;
+  }
+
+  /**
+   * hasValue
+   * Whether the values of a domain have a value of a type (a checkbox saved for the domain always has one).
+   *
+   * @param string                    $valueType ConfigType::VALUE_*
+   * @param ConfigValueInterface|null $values
+   *
+   * @return bool
+   */
+  private function hasValue(string $valueType, ?ConfigValueInterface $values): bool
+  {
+    return null !== $values && match ($valueType)
+    {
+      ConfigType::VALUE_TEXT => '' !== trim((string) $values->getContentText()),
+      ConfigType::VALUE_IMAGE => '' !== (string) $values->getImage(),
+      ConfigType::VALUE_FILE => '' !== (string) $values->getFile(),
+      ConfigType::VALUE_INTERNAL_LINK => '' !== trim((string) $values->getInternalLink()),
+      default => true,
+    };
   }
 
   /**

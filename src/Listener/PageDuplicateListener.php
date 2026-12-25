@@ -25,7 +25,8 @@ use Austral\WebsiteBundle\Page\PageKeynames;
  * Austral Page Duplicate Listener.
  *
  * Listener of austral.entity_manager.duplicate, after the listener of domain-bundle that gives the copy its domain:
- * - the copy of a page into another domain gets the homepage of this domain as parent (a homepage keeps no parent);
+ * - the copy of a page into another domain gets the homepage of this domain as parent;
+ * - the copy of a homepage is not a homepage (one by site): a page under the homepage of its domain;
  * - its key stays unique in its domain: "<key>-2", "<key>-3"... when the key is taken (PageKeynames); a copy into
  *   every domain ("for-all-domains") is seen by every site: its key is compared to the keys of the pages of every
  *   domain.
@@ -73,8 +74,9 @@ final class PageDuplicateListener
     $domainIds = $this->pageDomainIds->of($domainId);
     $repository = $this->pageEntityManager->getRepository();
 
-    if ($domainId !== $sourceDomainId && !$page->getIsHomepage() && null !== $page->getParent())
+    if ($page->getIsHomepage() || ($domainId !== $sourceDomainId && null !== $page->getParent()))
     {
+      $page->setIsHomepage(false);
       $page->setParent($repository?->retrieveHomepage($domainIds));
     }
 

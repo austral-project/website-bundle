@@ -28,6 +28,11 @@ use Austral\Contracts\Entity\EntityInterface;
 interface ConfigInterface extends EntityInterface
 {
   /**
+   * Length of the column of the key.
+   */
+  public const int KEYNAME_MAX_LENGTH = 255;
+
+  /**
    * getName
    *
    * @return string|null

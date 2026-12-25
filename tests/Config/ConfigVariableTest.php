@@ -214,6 +214,66 @@ final class ConfigVariableTest extends TestCase
   }
 
   /**
+   * A language domain: a value left empty (or without entry) is the one of its site, in the language of the URL; a
+   * checkbox saved for the domain keeps its value.
+   */
+  public function testALanguageDomainGetsTheValuesOfItsSite(): void
+  {
+    $own = $this->config('own', ConfigType::Text, true);
+    $this->valueByDomain($own, 'site', 'Text of the site');
+    $this->valueByDomain($own, self::DOMAIN, 'Text of the language');
+    $all = $this->config('all', ConfigType::All, true);
+    $site = $this->valueByDomain($all, 'site', 'Text of the site');
+    $site->setContentBoolean(true)->setImage('site.png')->setFile('site.pdf')->setInternalLink('App\Entity\Page:contact');
+    $empty = $this->valueByDomain($all, self::DOMAIN, '');
+    $empty->setFile('language.pdf');
+    $missing = $this->config('missing', ConfigType::Text, true);
+    $this->valueByDomain($missing, 'site', 'Text of the site');
+    $checkbox = $this->config('checkbox', ConfigType::Checkbox, true);
+    $this->valueByDomain($checkbox, 'site', '')->setContentBoolean(true);
+    $common = $this->config('common', ConfigType::Text, true);
+    $common->setContentText('Value of the translation');
+
+    $variables = $this->configVariable([$own, $all, $missing, $checkbox, $common], null, $this->languageDomain())->getAllVariables();
+
+    self::assertSame('Text of the language', $variables['own']['value']);
+    self::assertSame('Text of the site', $variables['all.text']['value']);
+    self::assertSame($site, $variables['all.text']['object']);
+    self::assertSame('/image/value-by-domain/image', $variables['all.image']['value']);
+    self::assertSame($site, $variables['all.image']['object']);
+    self::assertSame($empty, $variables['all.file']['object'], 'Its own file.');
+    self::assertSame('/contact-us', $variables['all.internal-link']['value']);
+    self::assertFalse($variables['all.boolean']['value'], 'Not checked for the domain.');
+    self::assertSame('Text of the site', $variables['missing']['value']);
+    self::assertTrue($variables['checkbox']['value'], 'No entry for the domain.');
+    self::assertSame('', $variables['common']['value'], 'Never the common value.');
+  }
+
+  /**
+   * Another site (its own master) does not get the values of a site.
+   */
+  public function testAnotherSiteDoesNotGetTheValuesOfASite(): void
+  {
+    $domain = $this->languageDomain()->setIsTranslate(false);
+    $config = $this->config('phone', ConfigType::Text, true);
+    $this->valueByDomain($config, 'site', 'Text of the site');
+
+    self::assertSame('', $this->configVariable([$config], null, $domain)->getValueVariableByKey('phone'));
+  }
+
+  /**
+   * Without domain in the database, domain-bundle gives a virtual domain named "master": the host of the request.
+   */
+  public function testTheNameOfAVirtualDomainIsTheHost(): void
+  {
+    $domain = new Domain();
+    $domain->setId('master');
+    $domain->setName('master')->setIsVirtual(true);
+
+    self::assertSame('www.example.com', $this->configVariable([], null, $domain)->getValueVariableByKey(ConfigVariable::VARIABLE_DOMAIN_NAME));
+  }
+
+  /**
    * The name of the domain was not cleaned when it was written: it is escaped.
    */
   public function testTheNameOfTheDomainIsEscaped(): void
@@ -335,15 +395,36 @@ final class ConfigVariableTest extends TestCase
    *
    * @param list<Config>          $configs
    * @param FakeLinkResolver|null $linkResolver The resolver of the internal links, "App\Entity\Page:contact" only when null
+   * @param Domain|null           $domain       The current domain, DOMAIN when null
    *
    * @return ConfigVariable
    */
-  private function configVariable(array $configs, ?FakeLinkResolver $linkResolver = null): ConfigVariable
+  private function configVariable(array $configs, ?FakeLinkResolver $linkResolver = null, ?Domain $domain = null): ConfigVariable
   {
     $repository = $this->createStub(ConfigRepository::class);
     $repository->method('selectAllWithValues')->willReturn($configs);
 
-    return $this->configVariableWith($repository, $linkResolver);
+    return $this->configVariableWith($repository, $linkResolver, null, $domain);
+  }
+
+  /**
+   * languageDomain
+   * The current domain, a language of the domain "site".
+   *
+   * @return Domain
+   */
+  private function languageDomain(): Domain
+  {
+    $site = new Domain();
+    $site->setId('site');
+    $site->setIsMaster(true);
+    $domain = new Domain();
+    $domain->setId(self::DOMAIN);
+    $domain->setName('Language');
+    $domain->setMaster($site);
+    $domain->setIsTranslate(true);
+
+    return $domain;
   }
 
   /**
@@ -352,22 +433,27 @@ final class ConfigVariableTest extends TestCase
    * @param ConfigRepository      $repository
    * @param FakeLinkResolver|null $linkResolver The resolver of the internal links, "App\Entity\Page:contact" only when null
    * @param MemoryLogger|null     $logger
+   * @param Domain|null           $domain       The current domain, DOMAIN when null
    *
    * @return ConfigVariable
    */
-  private function configVariableWith(ConfigRepository $repository, ?FakeLinkResolver $linkResolver = null, ?MemoryLogger $logger = null): ConfigVariable
+  private function configVariableWith(ConfigRepository $repository, ?FakeLinkResolver $linkResolver = null, ?MemoryLogger $logger = null, ?Domain $domain = null): ConfigVariable
   {
     $configEntityManager = $this->createStub(ConfigEntityManager::class);
     $configEntityManager->method('getRepository')->willReturn($repository);
 
-    $domain = new Domain();
-    $domain->setId(self::DOMAIN);
-    $domain->setName('Site <One>');
+    if (null === $domain)
+    {
+      $domain = new Domain();
+      $domain->setId(self::DOMAIN);
+      $domain->setName('Site <One>');
+    }
     $domainsManagement = $this->createStub(DomainsManagement::class);
     $domainsManagement->method('getCurrentDomain')->willReturn($domain);
 
     $urlContextProvider = $this->createStub(UrlContextProviderInterface::class);
     $urlContextProvider->method('getCurrentContext')->willReturn(new UrlContext(self::DOMAIN, self::LANGUAGE));
+    $urlContextProvider->method('getHost')->willReturn('www.example.com');
 
     // The URL of a file: its holder (the Config by its key, or a value of a domain) and its field
     $holder = static fn (FileInterface $object): string => $object instanceof Config ? (string) $object->getKeyname() : 'value-by-domain';

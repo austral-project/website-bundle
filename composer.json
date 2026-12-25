@@ -57,6 +57,7 @@
     "symfony/event-dispatcher-contracts": "^3.5",
     "symfony/http-foundation": "^7.4",
     "symfony/http-kernel": "^7.4",
+    "symfony/polyfill-intl-messageformatter": "^1.31",
     "symfony/routing": "^7.4",
     "symfony/security-core": "^7.4",
     "symfony/service-contracts": "^3.5",

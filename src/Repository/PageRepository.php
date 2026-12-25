@@ -142,6 +142,27 @@ class PageRepository extends EntityRepository
   }
 
   /**
+   * selectChildrenIds
+   * The identifiers of the sub-pages of a page (its children only).
+   *
+   * @param string $pageId
+   *
+   * @return list<string>
+   */
+  public function selectChildrenIds(string $pageId): array
+  {
+    $ids = $this->createQueryBuilder('root')
+      ->select('root.id')
+      ->where('root.parent = :pageId')
+      ->setParameter('pageId', $pageId)
+      ->orderBy('root.position', 'ASC')
+      ->getQuery()
+      ->getSingleColumnResult();
+
+    return array_values(array_map('strval', $ids));
+  }
+
+  /**
    * selectByKeynames
    * The pages of some keys, with their translations.
    *

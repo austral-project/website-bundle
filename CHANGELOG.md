@@ -12,6 +12,8 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- `PageRepository::selectChildrenIds()`, `PageEntityManager::selectRemainingChildrenIds()`, `ConfigRepository::selectKeynamesLike()` and the constants `PageInterface::KEYNAME_MAX_LENGTH` and `ConfigInterface::KEYNAME_MAX_LENGTH`
+- `Config\ConfigKeynames`: the key of a variable is unique; the form of a variable refuses the key of another one (the key saved, typed or made from the name), and the copy of a variable gets a free key (`<key>-2`, `<key>-3`...)
 - Option `auto` of an area of `austral_website.page_areas` (content-block-bundle `austral_content_block.areas`): the recipe adds the hero banner to each page (`hero: { containers: ['hero-banner'], max: 1, auto: hero-banner }`); it cannot be removed or moved, only disabled.
 - Hero banner of the pages: an area of `austral_website.page_areas` that accepts the container `hero-banner` enables its template (`@AustralWebsite/content-block/hero-banner/hero-banner.html.twig`), its data provider (`Hero\HeroBannerProvider`: H1, summary and image of the page), the style axis `media_position` and the command `austral:website:hero-banner`, which creates the container when it does not exist (`Hero\HeroBanner`)
 - Admin, form of a page: the summary and the image have their own fieldset "Presentation in the lists"; the H1 is above the blocks of the hero banner, with the name without hero banner
@@ -99,6 +101,13 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- **BREAKING** A page that has sub-pages is not deleted: `Exception\PageHasChildrenException`, thrown by `PageEntityManager::delete()` before any change and by the `flush()` of a page removed from Doctrine (`Listener\PageDeleteListener`); the admin shows a translated message and goes back to the list (`Bridge\Admin\Listener\PageHasChildrenListener`, 409 in JSON for an asynchronous request). `PageEntityManager::deletes()` deletes a whole branch, its pages given in any order
+- **BREAKING** One homepage by site: the form of a page refuses a second one, and the copy of a homepage is a page under the homepage of its domain
+- **BREAKING** The requirement of the route `austral_website_page` is `(?!_).+`: only a path that starts with `_` is refused, no longer every path with a `_` (an old address `/old_page` can be redirected, and shows the error page of the website)
+- **BREAKING** `ConfigAdmin` gets the argument `$configKeynames`
+- **BREAKING** Variables with values by domain: a value left empty for a language domain is the one of its site
+- **BREAKING** `%domain.name%` is the host of the request without domain in the database (it was `master`)
+- `symfony/polyfill-intl-messageformatter` is required: the list of the pages of the admin failed (error 500) without the `intl` extension of PHP
 - Dashboard: "Create a page" is an action of the admin (`DashboardEvent::addAction()`, keyname `page`); it is shown again (the button of the block `website` was not rendered); the constants `DashboardListener::BLOCK` and `TEMPLATE` are replaced by `ACTION`.
 - **BREAKING** The setters of `Page`, `Config` and `SocialNetwork` that write in the translation (`setName()`, `setImage()`, `setContentText()`, `setUrl()`…) throw a `\LogicException` when the entity has translations but none in its current language, or when no language is chosen (a command, a worker): the value was lost without any error. Choose the language with `setCurrentLanguage()`, or add the translation with `createNewTranslateByLanguage()`. Requires entity-translate-bundle with `EntityTranslateMasterTrait::getTranslateForWrite()`
 - Admin: the fieldset `devConfig` of the forms of the pages and the social networks is added by `FormMapper::addDevFieldset()` of form-bundle: always at the top of the form. Requires form-bundle with `FormMapper::addDevFieldset()`
@@ -151,6 +160,11 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- Admin, "delete all" (option `truncate`) of the pages: a page and its sub-pages in two batches gave an error 500
+- Admin: the key made for a page (`<name>-<id>`) fits in its column, the name is shortened; so does the key of a copy (`PageKeynames`)
+- Admin: a homepage that is no longer one does not become its own parent
+- Copy of a variable and "Create the translation": the values by domain are copied, with their own images and files (`Listener\ConfigDuplicateListener`)
+- Admin: text of the field `type` of a variable, help of the internal link
 - The closure given to `PageRepository::retrieveByKeyname()` and `ConfigRepository::retrieveByKeyname()` is called
   directly, as in entity-bundle: a `static` closure is no longer ignored, and `$this` is the object that writes it.
 - No query and no change of an entity when an object is read: the `postLoad` that looked for the parent page of every

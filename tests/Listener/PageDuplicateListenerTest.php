@@ -122,19 +122,25 @@ final class PageDuplicateListenerTest extends TestCase
     self::assertSame($homepage, $copy->getParent());
   }
 
-  public function testACopiedHomepageKeepsNoParent(): void
+  /**
+   * One homepage by site: the copy of a homepage is a page under the homepage of its domain.
+   */
+  public function testTheCopyOfAHomepageIsNotAHomepage(): void
   {
     $source = $this->page('homepage', self::MASTER);
     $source->setIsHomepage(true);
-    $copy = $this->page('homepage', self::OTHER);
+    $copy = $this->page('homepage', self::MASTER);
     $copy->setIsHomepage(true);
     $repository = $this->createMock(PageRepository::class);
-    $repository->expects(self::never())->method('retrieveHomepage');
-    $repository->method('selectKeynamesLike')->willReturn([]);
+    $repository->expects(self::once())->method('retrieveHomepage')->with([self::MASTER, DomainsManagement::DOMAIN_ID_MASTER])->willReturn($source);
+    $repository->method('selectKeynamesLike')->willReturn(['homepage']);
 
     $this->listener($repository)->duplicate($this->event($copy, $source));
 
-    self::assertNull($copy->getParent());
+    self::assertFalse($copy->getIsHomepage());
+    self::assertSame($source, $copy->getParent());
+    self::assertSame('homepage-2', $copy->getKeyname());
+    self::assertTrue($source->getIsHomepage());
   }
 
   public function testAnotherObjectIsIgnored(): void

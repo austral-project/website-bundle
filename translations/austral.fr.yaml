@@ -53,9 +53,11 @@ fields:
     entitled:                                   Contenu texte
   contentBoolean:
     entitled:                                   Valeur booléenne
+  type:
+    entitled:                                   Type
   internalLink:
     entitled:                                   Lien interne
-    information:                                "Clé de l'objet lié (<classe>:<id>, donnée dans la configuration développeur de son formulaire) ou ROUTE_<route>"
+    information:                                "Objet lié : <classe>:<identifiant>, par exemple Page:5f0c… (l'identifiant est dans l'adresse de son formulaire), ou ROUTE_<route>"
   homepage:
     entitled:                                   Page d'accueil
   entityExtends:
@@ -98,6 +100,9 @@ choices:
 errors:
   not_null:                                     Cette valeur est obligatoire.
   page_parent_cycle:                            Une page ne peut pas être placée sous elle-même ni sous une de ses sous-pages.
+  page_has_children:                            "La page « %name% » a des sous-pages. Déplacez ou supprimez d'abord ses sous-pages."
+  page_homepage_unique:                         "Ce site a déjà une page d'accueil : « %name% »."
+  config_keyname_unique:                        "La clé « %keyname% » est déjà utilisée par une autre variable."
   page_domain_parent:                           "La page « %name% » ne peut pas aller dans ce domaine : sa page parente « %parent% » est dans un autre site."
   page_domain_parent_unattached:                "La page « %name% » est sous la page « %parent% », qui n'est rattachée à aucun domaine : rattachez d'abord la page parente."
   page_domain_child:                            "La sous-page « %name% » de « %parent% » est dans un autre site : déplacez-la avant de rattacher sa page parente."

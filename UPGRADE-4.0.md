@@ -107,11 +107,15 @@ austral_website_page:
     path:       /{slug}
     controller: App\Controller\MainController::page
     requirements:
-        slug:   "^((?!_).)*"
+        slug:   '(?!_).+'
     defaults:
         _austral_http_event:  Austral\WebsiteBundle\Event\WebsiteHttpEvent
         _austral_page:        true
 ```
+
+The route of the pages refused every path with a `_` in 3.1; in 4.0, only a path that starts with `_` is refused. An old
+address as `/old_page` is a page of the website: it can be redirected by seo-bundle, and shows the error page of the
+website otherwise.
 
 `pageBySlug(Request $request, string $slug)` is renamed `page()`:
 
@@ -641,9 +645,23 @@ modal of the editor of the file (button "Edit" of the upload), added by entity-f
 application that extends `PageAdmin` or `SocialNetworkAdmin` and added `imageAlt` / `imageReelname` or `pictoAlt` /
 `pictoReelname` can remove them (an input kept by the Admin class stays where it is, it is not duplicated).
 
-The keys and the routes of the modules are kept, so are the roles (`ROLE_PAGE...`, `ROLE_CONFIG_CONFIG...`). The
+The keys and the routes of the modules are kept, so are the roles (`ROLE_PAGES_MANAGE`, `ROLE_PAGES_MANAGE_EDIT`...,
+`ROLE_CONFIG_CONFIG`...). The variables are exported in CSV only. The
 templates of 3.1 (`@AustralWebsite/Admin/...`, `@AustralWebsite/Front/...`) are removed; an override in
 `templates/bundles/AustralWebsiteBundle/` of these templates is no longer used, without error.
+
+### Homepage, sub-pages and keys
+
+- A page that has sub-pages is no longer deleted: `PageEntityManager::delete()` and the `flush()` throw a
+  `PageHasChildrenException`, the admin shows a message. Delete its sub-pages first, or the whole branch with
+  `PageEntityManager::deletes()`.
+- The form of a page refuses a second homepage in a site, and the copy of a homepage is not a homepage. A site that has
+  several homepages keeps them: uncheck "Is home page" on the others.
+- The form of a variable refuses the key of another variable. Find the keys used twice, only one of them is read:
+
+  ```sql
+  SELECT keyname FROM austral_website_config GROUP BY keyname HAVING COUNT(*) > 1;
+  ```
 
 ## Database
 

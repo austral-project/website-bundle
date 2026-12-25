@@ -87,7 +87,7 @@ abstract class Config extends Entity implements ConfigInterface, TranslateMaster
   /**
    * @var string|null
    */
-  #[ORM\Column(name: 'keyname', type: 'string', length: 255, nullable: false)]
+  #[ORM\Column(name: 'keyname', type: 'string', length: self::KEYNAME_MAX_LENGTH, nullable: false)]
   protected ?string $keyname = null;
 
   /**

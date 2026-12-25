@@ -31,6 +31,8 @@ use Austral\WebsiteBundle\Tests\Fixtures\WebsiteWebTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\Routing\Exception\ResourceNotFoundException;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * The requests of the website in the test application: the host (DomainRedirectResolver of domain-bundle), the URL of
@@ -63,6 +65,44 @@ final class WebsiteRequestTest extends WebsiteWebTestCase
 
     self::assertResponseIsSuccessful();
     self::assertSame('about', $this->main($crawler)->attr('data-page'));
+  }
+
+  /**
+   * The route of the pages takes the paths with "_", as the old addresses of a site.
+   */
+  public function testAPathWithAnUnderscore(): void
+  {
+    $this->redirection('old_page/sub_page', '/about');
+
+    $this->client->request('GET', '/old_page/sub_page');
+
+    self::assertResponseRedirects('/about', 301);
+  }
+
+  /**
+   * A path that starts with "_" is never a page: the paths of Symfony (profiler, toolbar, fragments, preview of the
+   * errors) are left to their routes, wherever the routes of the website are imported.
+   */
+  #[DataProvider('reservedPaths')]
+  public function testAPathStartingWithAnUnderscoreIsNotAPage(string $path): void
+  {
+    $router = static::getContainer()->get('router');
+    self::assertInstanceOf(RouterInterface::class, $router);
+
+    $this->expectException(ResourceNotFoundException::class);
+
+    $router->match($path);
+  }
+
+  /**
+   * @return iterable<string, array{string}>
+   */
+  public static function reservedPaths(): iterable
+  {
+    foreach (['/_profiler', '/_profiler/latest', '/_wdt/a1b2c3', '/_fragment', '/_error/404', '/_austral/unknown'] as $path)
+    {
+      yield $path => [$path];
+    }
   }
 
   /**

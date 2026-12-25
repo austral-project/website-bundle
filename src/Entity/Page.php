@@ -100,7 +100,7 @@ abstract class Page extends Entity implements PageInterface, TranslateMasterInte
   /**
    * @var string|null
    */
-  #[ORM\Column(name: 'keyname', type: 'string', length: 128, nullable: false)]
+  #[ORM\Column(name: 'keyname', type: 'string', length: self::KEYNAME_MAX_LENGTH, nullable: false)]
   protected ?string $keyname = null;
 
   /**

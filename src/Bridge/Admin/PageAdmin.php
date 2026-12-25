@@ -18,10 +18,12 @@ use Austral\AdminBundle\Event\AdminEvents;
 use Austral\AdminBundle\Event\FilterAdminEvent;
 use Austral\AdminBundle\Event\FormAdminEvent;
 use Austral\AdminBundle\Event\ListAdminEvent;
+use Austral\AdminBundle\Event\ObjectAdminEvent;
 use Austral\AdminBundle\Event\QueryAdminEvent;
 use Austral\AdminBundle\Module\Module;
 use Austral\AdminBundle\Module\ModuleAction;
 use Austral\AdminBundle\Page\ListConfigurator;
+use Austral\AdminBundle\Routing\AdminRouteLoader;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\DomainBundle\Bridge\Admin\DomainVariantProvider;
@@ -36,6 +38,7 @@ use Austral\FormBundle\Layout\Fieldset;
 use Austral\FormBundle\Layout\Group;
 use Austral\ListBundle\Column\TemplateColumn;
 use Austral\ListBundle\Mapper\ListMapper;
+use Austral\ToolsBundle\AustralTools;
 use Austral\WebsiteBundle\Entity\Interfaces\PageInterface;
 use Austral\WebsiteBundle\EntityManager\PageEntityManager;
 use Austral\WebsiteBundle\Page\PageDomainIds;
@@ -60,7 +63,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * - a page that is not the homepage has a parent, the homepage of the domain by default for a new page and when it is
  *   saved without parent (not for the pages of all the domains); a homepage has no parent; a page or one of its
  *   descendants cannot be its parent (the choices exclude them, a constraint checks it);
- * - a page without key gets "<name>-<id>";
+ * - a page does not become a homepage when its domain already has one;
+ * - a page that has sub-pages is not deleted (PageDeleteListener); "delete all" deletes the sub-pages with their page;
+ * - a page without key gets "<name>-<id>", the name shortened to the length of the column;
  * - the fields are grouped by use: the name, what the lists show (summary, image), then the areas of content blocks of
  *   austral_website.page_areas, a fieldset each, before the content (area "master"); the H1 is above the blocks of the
  *   hero banner (HeroBannerFields, the first area that accepts it), with the name without hero banner;
@@ -118,7 +123,10 @@ class PageAdmin extends Admin
    */
   public function getEvents(): array
   {
-    return [AdminEvents::FORM_SAVE_BEFORE => 'formSaveBefore'];
+    return [
+      AdminEvents::FORM_SAVE_BEFORE => 'formSaveBefore',
+      AdminEvents::DELETE_BEFORE => 'deleteBefore',
+    ];
   }
 
   /**
@@ -206,6 +214,7 @@ class PageAdmin extends Admin
     $domainId = self::domainId($event->getModule());
     $forAllDomains = DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS === $domainId;
     $isRoot = $this->authorizationChecker->isGranted('ROLE_ROOT');
+    $wasHomepage = $page->getIsHomepage();
     if ($event->isCreate() && !$forAllDomains && null === $page->getParent() && !$page->getIsHomepage())
     {
       $page->setParent($this->defaultParent($domainId));
@@ -242,6 +251,13 @@ class PageAdmin extends Admin
         ]],
       ], [
         'visible' => $isRoot && !$forAllDomains,
+        'constraints' => [new Callback(function (mixed $isHomepage, ExecutionContextInterface $context) use ($page, $domainId, $wasHomepage): void {
+          $homepage = true === $isHomepage && !$wasHomepage ? $this->defaultParent($domainId, $page) : null;
+          if (null !== $homepage)
+          {
+            $context->buildViolation('errors.page_homepage_unique')->setParameter('%name%', (string) $homepage->getName())->setTranslationDomain('austral')->addViolation();
+          }
+        })],
       ]));
 
     $mapper->addDevFieldset()
@@ -295,7 +311,7 @@ class PageAdmin extends Admin
 
   /**
    * formSaveBefore
-   * A page without key gets "<name>-<id>"; a homepage has no parent; a page without parent gets the homepage of its
+   * A page without key gets "<name>-<id>" (the name is shortened, never the identifier); a homepage has no parent; a page without parent gets the homepage of its
    * domain (not for the pages of all the domains).
    *
    * @param FormAdminEvent $event
@@ -311,7 +327,8 @@ class PageAdmin extends Admin
     }
     if (null === $page->getKeyname() || '' === $page->getKeyname())
     {
-      $page->setKeyname("{$page->getName()}-{$page->getId()}");
+      $name = mb_substr(AustralTools::generatorKey((string) $page->getName()), 0, PageInterface::KEYNAME_MAX_LENGTH - \strlen("-{$page->getId()}"));
+      $page->setKeyname("{$name}-{$page->getId()}");
     }
     if ($page->getIsHomepage())
     {
@@ -323,7 +340,45 @@ class PageAdmin extends Admin
     $domainId = self::domainId($event->getModule());
     if ((null === $parent || $parent->getId() === $page->getId()) && DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS !== $domainId)
     {
-      $page->setParent($this->defaultParent($domainId));
+      $page->setParent($this->defaultParent($domainId, $page));
+    }
+  }
+
+  /**
+   * deleteBefore
+   * The action "delete all" reads the pages in any order and by batches: the sub-pages of a page are deleted with it,
+   * the deepest ones first.
+   *
+   * @param ObjectAdminEvent $event
+   *
+   * @return void
+   */
+  protected function deleteBefore(ObjectAdminEvent $event): void
+  {
+    $page = $event->getObject();
+    if ($page instanceof PageInterface && ModuleAction::TRUNCATE === $event->getRequest()->attributes->get(AdminRouteLoader::ATTRIBUTE_ACTION))
+    {
+      $this->deleteChildren($page);
+    }
+  }
+
+  /**
+   * deleteChildren
+   *
+   * @param PageInterface $page
+   *
+   * @return void
+   */
+  private function deleteChildren(PageInterface $page): void
+  {
+    foreach ($this->pageEntityManager->selectRemainingChildrenIds($page) as $childId)
+    {
+      $child = $this->pageEntityManager->retrieveById($childId);
+      if ($child instanceof PageInterface)
+      {
+        $this->deleteChildren($child);
+        $this->pageEntityManager->delete($child, false);
+      }
     }
   }
 
@@ -380,13 +435,14 @@ class PageAdmin extends Admin
    * defaultParent
    * The homepage of a domain.
    *
-   * @param string|null $domainId
+   * @param string|null        $domainId
+   * @param PageInterface|null $excluded Page that is not read (never its own parent)
    *
    * @return PageInterface|null
    */
-  private function defaultParent(?string $domainId): ?PageInterface
+  private function defaultParent(?string $domainId, ?PageInterface $excluded = null): ?PageInterface
   {
-    return $this->pageEntityManager->getRepository()?->retrieveHomepage($this->pageDomainIds->of($domainId));
+    return $this->pageEntityManager->getRepository()?->retrieveHomepage($this->pageDomainIds->of($domainId), null !== $excluded ? [$excluded->getId()] : []);
   }
 
   /**

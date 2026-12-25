@@ -18,6 +18,7 @@ services:
     arguments:
       $domainsManagement:        '@Austral\DomainBundle\Services\DomainsManagement'
       $configValueByDomainClass: '%austral.entity.config_value_by_domain.class%'
+      $configKeynames:           '@Austral\WebsiteBundle\Config\ConfigKeynames'
     tags:
       - { name: austral.admin }
 
@@ -66,6 +67,15 @@ services:
       $pageDomainIds:     '@Austral\WebsiteBundle\Page\PageDomainIds'
     tags:
       - { name: kernel.event_listener, event: austral.admin.object.sort, method: onSort }
+
+  ##### A page that has sub-pages is not deleted: message and back to the list, instead of an error page
+  Austral\WebsiteBundle\Bridge\Admin\Listener\PageHasChildrenListener:
+    arguments:
+      $moduleResolver: '@Austral\AdminBundle\Module\ModuleResolver'
+      $listUrls:       '@Austral\AdminBundle\Page\ListUrlStore'
+      $translator:     '@translator'
+    tags:
+      - { name: kernel.event_listener, event: kernel.exception, method: onException }
 
   ##### Pages in the selector of the internal links of content-block-bundle (one group by site, as a tree), before the
   ##### flat list of the target "Page" (TargetLinkSelectorProvider, priority 0)

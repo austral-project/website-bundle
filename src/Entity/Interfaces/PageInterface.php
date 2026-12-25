@@ -35,6 +35,11 @@ interface PageInterface extends EntityInterface, HeroBannerInterface
   public const string ENTITY_EXTENDS_SEPARATOR = ',';
 
   /**
+   * Length of the column of the key.
+   */
+  public const int KEYNAME_MAX_LENGTH = 128;
+
+  /**
    * getKeyname
    *
    * @return string|null

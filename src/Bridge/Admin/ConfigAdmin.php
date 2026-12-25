@@ -35,19 +35,23 @@ use Austral\FormBundle\Layout\Fieldset;
 use Austral\FormBundle\Mapper\FormMapper;
 use Austral\ListBundle\Column\DateColumn;
 use Austral\ListBundle\Column\ValueColumn;
+use Austral\ToolsBundle\AustralTools;
+use Austral\WebsiteBundle\Config\ConfigKeynames;
 use Austral\WebsiteBundle\Config\ConfigType;
 use Austral\WebsiteBundle\Entity\Interfaces\ConfigInterface;
 use Austral\WebsiteBundle\Entity\Interfaces\ConfigTranslateInterface;
 use Austral\WebsiteBundle\Entity\Interfaces\ConfigValueByDomainInterface;
 use Austral\WebsiteBundle\Event\ConfigVariableFunctionEvent;
+use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * Austral Config Admin.
  *
  * Module "config/config": the variables of the website, as in 3.1. The fields of the values shown depend on the type
  * of the variable; on a site with domains, a variable can have values by domain (withDomain): one entry by domain,
- * created when the form is saved. A variable without key gets its name as key.
+ * created when the form is saved. A variable without key gets its name as key; the key of another variable is refused.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -78,10 +82,12 @@ class ConfigAdmin extends Admin
    *
    * @param DomainsManagement<object> $domainsManagement
    * @param class-string              $configValueByDomainClass Entity of the values by domain of the application
+   * @param ConfigKeynames            $configKeynames
    */
   public function __construct(
     private readonly DomainsManagement $domainsManagement,
     private readonly string $configValueByDomainClass,
+    private readonly ConfigKeynames $configKeynames,
   ) {
   }
 
@@ -169,7 +175,16 @@ class ConfigAdmin extends Admin
         'constraints' => [new NotBlank(message: 'errors.required')],
         'form_options' => ['empty_data' => ''],
       ]))
-      ->add(TextField::create('keyname', ['auto_constraints' => false]))
+      ->add(TextField::create('keyname', [
+        'auto_constraints' => false,
+        'constraints' => [new Callback(function (mixed $keyname, ExecutionContextInterface $context) use ($config): void {
+          $savedKeyname = $this->savedKeyname($config);
+          if ('' !== $savedKeyname && $this->configKeynames->isTaken($savedKeyname, $config->getId()))
+          {
+            $context->buildViolation('errors.config_keyname_unique')->setParameter('%keyname%', $savedKeyname)->setTranslationDomain('austral')->addViolation();
+          }
+        })],
+      ]))
       ->add(SelectField::create('type', ConfigType::choices(), [
         'required' => true,
         'attr' => [
@@ -208,6 +223,19 @@ class ConfigAdmin extends Admin
     {
       $config->setKeyname($config->getName());
     }
+  }
+
+  /**
+   * savedKeyname
+   * The key saved with a variable: its key, else the one made from its name.
+   *
+   * @param ConfigInterface $config
+   *
+   * @return string
+   */
+  private function savedKeyname(ConfigInterface $config): string
+  {
+    return $config->getKeyname() ?: AustralTools::generatorKey((string) $config->getName());
   }
 
   /**

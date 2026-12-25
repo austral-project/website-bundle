@@ -23,16 +23,19 @@ The pages, the variables and the requests of the website of an Austral project.
   [austral/http-bundle](https://github.com/austral-project/http-bundle),
   [austral/seo-bundle](https://github.com/austral-project/seo-bundle) and
   [austral/tools-bundle](https://github.com/austral-project/tools-bundle) 4.x, `austral/contracts` 4.x
+- [austral/admin-bundle](https://github.com/austral-project/admin-bundle) and
+  [austral/form-bundle](https://github.com/austral-project/form-bundle) 4.x, installed by content-block-bundle, which
+  requires them
 - `gedmo/doctrine-extensions` 3 (position of the pages)
 
 domain-bundle and seo-bundle are required: the domains give the sites, seo-bundle gives the URLs, the redirections,
 the SEO and the protection of the pages.
 
-Optional: [austral/admin-bundle](https://github.com/austral-project/admin-bundle) 4 (modules of the pages, of the
-variables and of the social networks, button "Create a page" of the dashboard, choice of the template),
-[austral/form-bundle](https://github.com/austral-project/form-bundle) 4 (variables of the website in the wysiwyg
-editors of the admin) and [austral/graphic-items-bundle](https://github.com/austral-project/graphic-items-bundle) 4
-(picto of its library for the social networks, in their admin).
+`symfony/polyfill-intl-messageformatter` is installed too: the lists of the admin work without the `intl` extension of
+PHP.
+
+Optional: [austral/graphic-items-bundle](https://github.com/austral-project/graphic-items-bundle) 4 (picto of its
+library for the social networks, in their admin).
 
 ## Installation
 
@@ -81,8 +84,9 @@ class Page extends BasePage
 ```
 
 Other classes are set with the parameters `austral.entity.page.class`, `austral.entity.page_translate.class`,
-`austral.entity.config.class`, `austral.entity.config_translate.class` and
-`austral.entity.config_value_by_domain.class`; the interfaces of the bundle are resolved to them.
+`austral.entity.config.class`, `austral.entity.config_translate.class`,
+`austral.entity.config_value_by_domain.class`, `austral.entity.social_network.class` and
+`austral.entity.social_network_translate.class`; the interfaces of the bundle are resolved to them.
 
 The routes of the bundle are imported **at the end** of `config/routes.yaml`, after the routes of the application: the
 route of the pages (`/{slug}`) takes the paths that no route before it took. The Flex recipe adds these lines at the
@@ -310,16 +314,7 @@ austral_content_block:
 
 3. Its admin adds the fieldset of the hero banner with `HeroBannerFields` (`fieldset.heroBanner`, or the label given):
    the H1, then the editor of the blocks of the area. Without area of the hero banner, nothing is added and the form
-   gives the H1.
-
-```yaml
-# config/services.yaml
-App\Admin\ProjectAdmin:
-    arguments:
-        $heroBannerFields: '@Austral\WebsiteBundle\Bridge\Admin\HeroBannerFields'
-    tags:
-        - { name: austral.admin }
-```
+   gives the H1. The service is autowired: nothing to declare in `config/services.yaml`.
 
 ```php
 use Austral\AdminBundle\Admin\Admin;
@@ -538,7 +533,10 @@ The routes of the bundle:
 | Route | Path | Controller |
 |-------|------|------------|
 | `austral_website_homepage` | `/` | `WebsiteController::homepage` |
-| `austral_website_page` | `/{slug}` (requirement `^((?!_).)*`) | `WebsiteController::page` |
+| `austral_website_page` | `/{slug}` (requirement `(?!_).+`) | `WebsiteController::page` |
+
+The route of the pages takes every path that does not start with `_`: the paths of Symfony (`/_profiler`, `/_wdt`,
+`/_fragment`, `/_error`) are never a page. An old address with a `_` (`/old_page`) can be redirected by seo-bundle.
 
 They are the default routes `austral_seo.routes.homepage` and `austral_seo.routes.page` of seo-bundle.
 
@@ -588,7 +586,13 @@ without `%` costs no query.
 | `all` | `%key.text%`, `%key.boolean%`, `%key.image%`, `%key.file%`, `%key.internal-link%` | the values above |
 
 - **Domains.** With `withDomain`, a variable has values by domain (`ConfigValueByDomain`): the values of the current
-  domain are used. Otherwise, the values of the translation of the current language.
+  domain are used. A value left empty for a language domain (`isTranslate`) is the one of its site, in the translation of
+  the current language; a checkbox saved for the domain keeps its own value. Without `withDomain`, the values of the
+  translation of the current language.
+- **Key.** It is unique, whatever the domain: the form refuses the key of another variable, and the copy of a variable
+  gets a free key (`<key>-2`, `<key>-3`..., `Config\ConfigKeynames`). The database has no unique constraint.
+- **Copy.** The copy of a variable, and its translation created in another language in the admin, get the values by
+  domain of their source, with their own images and files (`Listener\ConfigDuplicateListener`).
 - **Internal link.** `<class or key of the object>:<id>` (`::` and `_` are read as separators too) is resolved by
   `LinkResolverInterface` of seo-bundle: the URL of the object when it is published, empty otherwise.
   `ROUTE_<route name>` gives the path of a route without parameter.
@@ -599,7 +603,8 @@ without `%` costs no query.
 - **Suffixes.** `%key_nl2br%` gives the value with its line breaks as `<br />`; `%key_span%` gives the value in
   `<span class='config-element element_<key>'>`; both can be combined (`%key_nl2br_span%`).
 - **Date.** `%dateNow.year%`, `%dateNow.month%` and `%dateNow.day%` give the current date (`Y`, `m`, `d`).
-- **Domain.** `%domain.name%` gives the name of the current domain, escaped.
+- **Domain.** `%domain.name%` gives the name of the current domain, escaped; the host of the request without domain in
+  the database.
 - **Nested.** A variable written in the value of another one is replaced in it once.
 - An unknown key is left as it is.
 
@@ -735,9 +740,22 @@ The `Organization` of the homepage is set in the module "Structured data" of seo
 ### Copy of a page
 
 When a page is copied (`austral.entity_manager.duplicate`, after the listener of domain-bundle that gives the copy its
-domain): the copy into another domain gets the homepage of this domain as parent (a homepage keeps no parent), and its
-key stays unique in its domain (`<key>-2`, `<key>-3`..., `Page\PageKeynames`). A copy into every domain
+domain): the copy into another domain gets the homepage of this domain as parent, and its key stays unique in its domain
+(`<key>-2`, `<key>-3`..., `Page\PageKeynames`; a long key is shortened to the 128 characters of its column). The copy of a
+homepage is not a homepage, one by site: it is a page under the homepage of its domain. A copy into every domain
 (`for-all-domains`) is seen by every site: its key is compared to the keys of the pages of every site.
+
+### Deletion of a page
+
+A page that has sub-pages is not deleted: move or delete its sub-pages first. Nothing is changed:
+
+- in the admin, a message says so, and the user goes back to the list (`409` and `{"status": "refused", "message": ...}`
+  for an asynchronous request);
+- `PageEntityManager::delete()`, and the `flush()` of a page removed from Doctrine, throw
+  `Austral\WebsiteBundle\Exception\PageHasChildrenException` (`Listener\PageDeleteListener`).
+
+To delete a branch, give all its pages to `PageEntityManager::deletes()`, in any order. The action "delete all" of the
+admin (`austral_admin: { modules: { page: { truncate: true } } }`) deletes the sub-pages with their page.
 
 ### Pages without site (domain-bundle)
 
@@ -763,23 +781,25 @@ URLs of seo-bundle require:
 
 ### Administration (admin-bundle)
 
-When admin-bundle 4 is installed, the bridge `src/Bridge/Admin/` adds:
+The bridge `src/Bridge/Admin/` adds to admin-bundle:
 
 | Module | Route | Content |
 |--------|-------|---------|
 | `page` | `pages-manage` | The tree of the pages of a domain (homepage, then the pages under it with their children; the pages of all the domains); the form of a page |
-| `config/config` | `config` | The variables of the website (export CSV and XLSX); the fields of the values follow the type; values by domain with `withDomain` |
+| `config/config` | `config` | The variables of the website (export CSV); the fields of the values follow the type; values by domain with `withDomain` |
 | `config/social_network` | `config/social-network` | The social networks of a domain and of all the domains (variant by domain of domain-bundle), sortable: picto, name, active; the form of a social network |
 
 - In the form of a page, a page that is not the homepage has a parent (the homepage of the domain by default); a page
   or one of its descendants cannot be its parent. The key, the picto and `entityExtends` are shown to the root users
-  only; a page without key gets `<name>-<id>`. The SEO of the URLs is added by seo-bundle.
+  only; a page without key gets `<name>-<id>`, the name shortened to the length of the column. A domain has one homepage:
+  another page cannot become the homepage. The SEO of the URLs is added by seo-bundle.
 - The form of every object using `EntityTemplateTrait` gets the choice of its template (templates with `isChoice`).
 - `HeroBannerFields` (private service, injected by its class name) adds the fieldset of the hero banner to the form of a
   page and to the forms of the application: see [Hero banner of an entity of the application](#hero-banner-of-an-entity-of-the-application).
 - The dashboard gets the button "Create a page" for the users who can create a page (the choice of the domain on a site
   with several domains).
-- The keys and the routes of the modules of 3.1 are kept, so are their roles (`ROLE_PAGE...`, `ROLE_CONFIG_CONFIG...`).
+- The keys and the routes of the modules of 3.1 are kept, so are their roles (`ROLE_PAGES_MANAGE`,
+  `ROLE_PAGES_MANAGE_EDIT`..., `ROLE_CONFIG_CONFIG`...).
 
 The application changes or disables the modules in `config/packages/austral_admin.yaml`:
 

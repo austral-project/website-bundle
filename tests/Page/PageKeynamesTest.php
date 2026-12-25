@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\WebsiteBundle\Tests\Page;
 
+use Austral\WebsiteBundle\Entity\Interfaces\PageInterface;
 use Austral\WebsiteBundle\EntityManager\PageEntityManager;
 use Austral\WebsiteBundle\Page\PageKeynames;
 use Austral\WebsiteBundle\Repository\PageRepository;
@@ -48,6 +49,18 @@ final class PageKeynamesTest extends TestCase
     $repository->method('selectKeynamesLike')->willReturn(['contact', 'contact-2']);
 
     self::assertSame('contact-3', $this->keynames($repository)->unique('contact', null));
+  }
+
+  /**
+   * The key and its number fit in the column.
+   */
+  public function testALongKeyIsShortened(): void
+  {
+    $keyname = str_repeat('a', PageInterface::KEYNAME_MAX_LENGTH);
+    $repository = $this->createMock(PageRepository::class);
+    $repository->expects(self::once())->method('selectKeynamesLike')->with(substr($keyname, PageKeynames::NUMBER_LENGTH), ['site'], [])->willReturn([$keyname, substr($keyname, 2).'-2']);
+
+    self::assertSame(substr($keyname, 2).'-3', $this->keynames($repository)->unique($keyname, ['site']));
   }
 
   /**

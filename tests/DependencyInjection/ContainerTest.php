@@ -15,7 +15,9 @@ namespace Austral\WebsiteBundle\Tests\DependencyInjection;
 
 use Austral\AdminBundle\DependencyInjection\AustralAdminExtension;
 use Austral\AdminBundle\Module\ModuleRegistry;
+use Austral\AdminBundle\Module\ModuleResolver;
 use Austral\AdminBundle\Page\EntityQuery;
+use Austral\AdminBundle\Page\ListUrlStore;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\AdminBundle\Security\ModuleAccess;
 use Austral\ContentBlockBundle\Target\ContentBlockTargets;
@@ -37,6 +39,7 @@ use Austral\WebsiteBundle\AustralWebsiteBundle;
 use Austral\WebsiteBundle\Bridge\Admin\ConfigAdmin;
 use Austral\WebsiteBundle\Bridge\Admin\HeroBannerFields;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\DashboardListener;
+use Austral\WebsiteBundle\Bridge\Admin\Listener\PageHasChildrenListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\PageSortListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\TemplateFormListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\WysiwygVariablesListener;
@@ -44,6 +47,7 @@ use Austral\WebsiteBundle\Bridge\Admin\PageAdmin;
 use Austral\WebsiteBundle\Bridge\Admin\PageLinkSelectorProvider;
 use Austral\WebsiteBundle\Bridge\Admin\SocialNetworkAdmin;
 use Austral\WebsiteBundle\Bridge\GraphicItems\GraphicItemPicto;
+use Austral\WebsiteBundle\Config\ConfigKeynames;
 use Austral\WebsiteBundle\Config\ConfigVariable;
 use Austral\WebsiteBundle\Config\ConfigVariableReplacer;
 use Austral\WebsiteBundle\Configuration\WebsiteConfiguration;
@@ -66,8 +70,10 @@ use Austral\WebsiteBundle\EventSubscriber\WebsiteHttpEventSubscriber;
 use Austral\WebsiteBundle\Handler\HandlerLocator;
 use Austral\WebsiteBundle\Handler\WebsiteHandler;
 use Austral\WebsiteBundle\Handler\WebsiteHandlerInterface;
+use Austral\WebsiteBundle\Listener\ConfigDuplicateListener;
 use Austral\WebsiteBundle\Listener\ConfigVariableResponseListener;
 use Austral\WebsiteBundle\Listener\ErrorPageListener;
+use Austral\WebsiteBundle\Listener\PageDeleteListener;
 use Austral\WebsiteBundle\Listener\PageDomainReassignListener;
 use Austral\WebsiteBundle\Listener\PageDuplicateListener;
 use Austral\WebsiteBundle\Listener\TreePageParentListener;
@@ -160,6 +166,8 @@ final class ContainerTest extends TestCase
     ModuleAccess::class => ModuleAccess::class,
     'austral.admin.url_generator' => AdminUrlGenerator::class,
     EntityQuery::class => EntityQuery::class,
+    ModuleResolver::class => ModuleResolver::class,
+    ListUrlStore::class => ListUrlStore::class,
   ];
 
   /**
@@ -228,7 +236,7 @@ final class ContainerTest extends TestCase
   public function testTheAdminBridgeIsLoadedOnlyWithAdminBundle(): void
   {
     $withoutAdmin = self::loadExtension();
-    foreach ([PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageSortListener::class] as $class)
+    foreach ([PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageSortListener::class, PageHasChildrenListener::class] as $class)
     {
       self::assertFalse($withoutAdmin->hasDefinition($class), $class);
     }
@@ -649,6 +657,7 @@ final class ContainerTest extends TestCase
       PageDomainIds::class,
       PageKeynames::class,
       PageParentResolver::class,
+      ConfigKeynames::class,
       ConfigVariable::class,
       ConfigVariableReplacer::class,
       WebsiteHandler::class,
@@ -662,7 +671,9 @@ final class ContainerTest extends TestCase
       WebsiteController::class,
       TreePageParentListener::class,
       PageDomainReassignListener::class,
+      PageDeleteListener::class,
       PageDuplicateListener::class,
+      ConfigDuplicateListener::class,
       SocialNetworkEntityManager::class,
       SocialNetworks::class,
       WebsiteExtension::class,
@@ -670,7 +681,7 @@ final class ContainerTest extends TestCase
     ];
     if ($withAdmin)
     {
-      array_push($services, PageAdmin::class, HeroBannerFields::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageLinkSelectorProvider::class, SocialNetworkAdmin::class, PageSortListener::class);
+      array_push($services, PageAdmin::class, HeroBannerFields::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageLinkSelectorProvider::class, SocialNetworkAdmin::class, PageSortListener::class, PageHasChildrenListener::class);
     }
     if ($withAdmin && $withGraphicItems)
     {

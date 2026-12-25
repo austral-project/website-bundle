@@ -75,6 +75,11 @@ services:
     alias:  Austral\WebsiteBundle\Config\ConfigVariable
     public: true
 
+  ##### Unique key of a variable: form, copy ("-2", "-3"...)
+  Austral\WebsiteBundle\Config\ConfigKeynames:
+    arguments:
+      $configEntityManager: '@Austral\WebsiteBundle\EntityManager\ConfigEntityManager'
+
   Austral\WebsiteBundle\Config\ConfigVariableReplacer:
     arguments:
       $configVariable: '@Austral\WebsiteBundle\Config\ConfigVariable'
@@ -221,6 +226,14 @@ services:
       - { name: kernel.event_listener, event: austral.domain.reassign, method: onReassign }
       - { name: kernel.event_listener, event: austral.domain.reassign.apply, method: onReassignApply }
 
+  ##### A page that has sub-pages is not deleted
+  Austral\WebsiteBundle\Listener\PageDeleteListener:
+    arguments:
+      $pageEntityManager: '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
+    tags:
+      - { name: kernel.event_listener, event: austral.entity_manager.delete, method: delete }
+      - { name: doctrine.event_listener, event: onFlush }
+
   ##### Copy of a page (after the listener of domain-bundle)
   Austral\WebsiteBundle\Listener\PageDuplicateListener:
     arguments:
@@ -229,3 +242,10 @@ services:
       $pageKeynames:      '@Austral\WebsiteBundle\Page\PageKeynames'
     tags:
       - { name: kernel.event_listener, event: austral.entity_manager.duplicate, method: duplicate, priority: -10 }
+
+  ##### Copy of a variable (free key) and of its translations (values by domain)
+  Austral\WebsiteBundle\Listener\ConfigDuplicateListener:
+    arguments:
+      $configKeynames: '@Austral\WebsiteBundle\Config\ConfigKeynames'
+    tags:
+      - { name: kernel.event_listener, event: austral.entity_manager.duplicate, method: duplicate }

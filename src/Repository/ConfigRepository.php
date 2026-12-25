@@ -28,6 +28,11 @@ use Doctrine\ORM\NonUniqueResultException;
 class ConfigRepository extends EntityRepository
 {
   /**
+   * Escape character of the patterns LIKE ("!": the same on MySQL, PostgreSQL and SQLite, unlike "\").
+   */
+  public const string LIKE_ESCAPE = '!';
+
+  /**
    * retrieveByKeyname
    * The variable of a key, with its translations and their values by domain.
    *
@@ -93,6 +98,29 @@ class ConfigRepository extends EntityRepository
     }
 
     return $definitions;
+  }
+
+  /**
+   * selectKeynamesLike
+   * The keys of the variables starting with a key (its "%" and "_" are not wildcards).
+   *
+   * @param string      $keyname
+   * @param string|null $excludedId Variable whose key is not read
+   *
+   * @return list<string>
+   */
+  public function selectKeynamesLike(string $keyname, ?string $excludedId = null): array
+  {
+    $queryBuilder = $this->createQueryBuilder('root')
+      ->select('root.keyname')
+      ->where("root.keyname LIKE :keyname ESCAPE '".self::LIKE_ESCAPE."'")
+      ->setParameter('keyname', str_replace([self::LIKE_ESCAPE, '%', '_'], [self::LIKE_ESCAPE.self::LIKE_ESCAPE, self::LIKE_ESCAPE.'%', self::LIKE_ESCAPE.'_'], $keyname).'%');
+    if (null !== $excludedId)
+    {
+      $queryBuilder->andWhere('root.id != :excludedId')->setParameter('excludedId', $excludedId);
+    }
+
+    return array_values(array_map('strval', $queryBuilder->getQuery()->getSingleColumnResult()));
   }
 
   /**
