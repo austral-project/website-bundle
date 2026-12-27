@@ -12,6 +12,7 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- `PageAdmin::configureQuickFormMapper()`: the name and the H1 of the page in the quick edit opened from the website (component `<twig:Austral:QuickEdit/>` of admin-bundle)
 - `PageRepository::selectChildrenIds()`, `PageEntityManager::selectRemainingChildrenIds()`, `ConfigRepository::selectKeynamesLike()` and the constants `PageInterface::KEYNAME_MAX_LENGTH` and `ConfigInterface::KEYNAME_MAX_LENGTH`
 - `Config\ConfigKeynames`: the key of a variable is unique; the form of a variable refuses the key of another one (the key saved, typed or made from the name), and the copy of a variable gets a free key (`<key>-2`, `<key>-3`...)
 - Option `auto` of an area of `austral_website.page_areas` (content-block-bundle `austral_content_block.areas`): the recipe adds the hero banner to each page (`hero: { containers: ['hero-banner'], max: 1, auto: hero-banner }`); it cannot be removed or moved, only disabled.

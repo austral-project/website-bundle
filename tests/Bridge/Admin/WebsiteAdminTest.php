@@ -104,6 +104,65 @@ final class WebsiteAdminTest extends WebsiteWebTestCase
   }
 
   /**
+   * testTheQuickEditOfAPage
+   * The name, the H1 and the SEO of the URL (seo-bundle); the path does not follow the name.
+   *
+   * @return void
+   */
+  public function testTheQuickEditOfAPage(): void
+  {
+    $homepage = $this->page('Home', 'homepage', ['isHomepage' => true]);
+    $page = $this->page('Services', 'services', ['parent' => $homepage]);
+    $url = $this->urlOf($page);
+    $path = $url->getPath();
+    $quickEditUrl = self::PAGES."/{$page->getId()}/quick-edit?url={$url->getId()}";
+    $this->doctrine()->clear();
+
+    $crawler = $this->client->request('GET', $quickEditUrl);
+
+    self::assertResponseIsSuccessful();
+    self::assertSame('Services', $crawler->filter('[name="quick_edit[name]"]')->attr('value'));
+    self::assertCount(0, $crawler->filter('[name$="[parent]"], [name$="[pathLast]"], [name*="contentBlock"]'));
+    $form = $crawler->filter('form')->form();
+    $this->doctrine()->clear();
+
+    $crawler = $this->client->submit($form, [
+      'quick_edit[name]' => 'Our services',
+      'quick_edit[refH1]' => 'What we do',
+      'quick_edit[urlParameters][0][seoTitle]' => 'Services of Austral',
+    ]);
+
+    self::assertResponseIsSuccessful();
+    self::assertCount(1, $crawler->filter('[data-quick-edit-saved]'));
+    $this->doctrine()->clear();
+    $saved = $this->doctrine()->find(Page::class, $page->getId());
+    self::assertInstanceOf(Page::class, $saved);
+    self::assertSame('Our services', $saved->getName());
+    self::assertSame('What we do', $saved->getRefH1());
+    self::assertSame('services', $saved->getKeyname());
+    self::assertSame($homepage->getId(), $saved->getParent()?->getId());
+    self::assertSame('Services of Austral', $this->urlOf($saved)->getSeoTitle());
+    self::assertSame($path, $this->urlOf($saved)->getPath());
+  }
+
+  /**
+   * testTheQuickEditNeedsTheNameOfThePage
+   *
+   * @return void
+   */
+  public function testTheQuickEditNeedsTheNameOfThePage(): void
+  {
+    $page = $this->page('Home', 'homepage', ['isHomepage' => true]);
+    $form = $this->client->request('GET', self::PAGES."/{$page->getId()}/quick-edit")->filter('form')->form();
+
+    $this->client->submit($form, ['quick_edit[name]' => '']);
+
+    self::assertResponseStatusCodeSame(422);
+    $this->doctrine()->clear();
+    self::assertSame('Home', $this->doctrine()->find(Page::class, $page->getId())?->getName());
+  }
+
+  /**
    * A page or one of its descendants is never offered as its parent.
    */
   public function testTheDescendantsAreNotChoicesOfTheParent(): void

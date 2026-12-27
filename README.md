@@ -793,6 +793,9 @@ The bridge `src/Bridge/Admin/` adds to admin-bundle:
   or one of its descendants cannot be its parent. The key, the picto and `entityExtends` are shown to the root users
   only; a page without key gets `<name>-<id>`, the name shortened to the length of the column. A domain has one homepage:
   another page cannot become the homepage. The SEO of the URLs is added by seo-bundle.
+- With `<twig:Austral:QuickEdit/>` in the layout of the website, a user who can edit a page changes its name, its H1 and
+  the SEO of its URL from the page itself (see "Quick edit from the website" in the README of admin-bundle). The path of
+  the URL does not change with the name.
 - The form of every object using `EntityTemplateTrait` gets the choice of its template (templates with `isChoice`).
 - `HeroBannerFields` (private service, injected by its class name) adds the fieldset of the hero banner to the form of a
   page and to the forms of the application: see [Hero banner of an entity of the application](#hero-banner-of-an-entity-of-the-application).

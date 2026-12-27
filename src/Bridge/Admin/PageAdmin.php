@@ -69,6 +69,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * - the fields are grouped by use: the name, what the lists show (summary, image), then the areas of content blocks of
  *   austral_website.page_areas, a fieldset each, before the content (area "master"); the H1 is above the blocks of the
  *   hero banner (HeroBannerFields, the first area that accepts it), with the name without hero banner;
+ * - the quick edit opened from the website has the name and the H1, the SEO of the URL is added by seo-bundle;
  * - the key, the picto and entityExtends are for the root users; the template is chosen by TemplateFormListener, the
  *   SEO of the URLs is added by seo-bundle.
  *
@@ -268,12 +269,7 @@ class PageAdmin extends Admin
 
     $heroArea = $this->heroBannerFields->heroArea($page);
     $general = $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
-      ->add(TextField::create('name', [
-        'label' => 'fields.pageName.entitled',
-        'required' => true,
-        'constraints' => [new NotBlank(message: 'errors.required')],
-        'form_options' => ['empty_data' => ''],
-      ]));
+      ->add($this->nameField());
     if (null === $heroArea)
     {
       $general->add($this->heroBannerFields->refH1Field());
@@ -307,6 +303,20 @@ class PageAdmin extends Admin
 
     $mapper->addFieldset('contentBlock', 'fieldset.contentBlock')
       ->add(ContentBlockField::create(ComponentsInterface::DEFAULT_AREA));
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function configureQuickFormMapper(FormAdminEvent $event): void
+  {
+    if (!$event->getObject() instanceof PageInterface)
+    {
+      return;
+    }
+    $event->getMapper()->addFieldset('generalInformation', 'fieldset.generalInformation')
+      ->add($this->nameField())
+      ->add($this->heroBannerFields->refH1Field());
   }
 
   /**
@@ -429,6 +439,21 @@ class PageAdmin extends Admin
       'data-sortable-confirm-yes' => $this->translator->trans('confirm.yes', [], 'austral'),
       'data-sortable-confirm-no' => $this->translator->trans('confirm.no', [], 'austral'),
     ];
+  }
+
+  /**
+   * nameField
+   *
+   * @return TextField
+   */
+  private function nameField(): TextField
+  {
+    return TextField::create('name', [
+      'label' => 'fields.pageName.entitled',
+      'required' => true,
+      'constraints' => [new NotBlank(message: 'errors.required')],
+      'form_options' => ['empty_data' => ''],
+    ]);
   }
 
   /**
