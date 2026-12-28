@@ -39,6 +39,7 @@ use Austral\WebsiteBundle\AustralWebsiteBundle;
 use Austral\WebsiteBundle\Bridge\Admin\ConfigAdmin;
 use Austral\WebsiteBundle\Bridge\Admin\HeroBannerFields;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\DashboardListener;
+use Austral\WebsiteBundle\Bridge\Admin\Listener\PageBranchDeleteListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\PageHasChildrenListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\PageSortListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\TemplateFormListener;
@@ -236,7 +237,7 @@ final class ContainerTest extends TestCase
   public function testTheAdminBridgeIsLoadedOnlyWithAdminBundle(): void
   {
     $withoutAdmin = self::loadExtension();
-    foreach ([PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageSortListener::class, PageHasChildrenListener::class] as $class)
+    foreach ([PageAdmin::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageSortListener::class, PageHasChildrenListener::class, PageBranchDeleteListener::class] as $class)
     {
       self::assertFalse($withoutAdmin->hasDefinition($class), $class);
     }
@@ -681,7 +682,7 @@ final class ContainerTest extends TestCase
     ];
     if ($withAdmin)
     {
-      array_push($services, PageAdmin::class, HeroBannerFields::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageLinkSelectorProvider::class, SocialNetworkAdmin::class, PageSortListener::class, PageHasChildrenListener::class);
+      array_push($services, PageAdmin::class, HeroBannerFields::class, ConfigAdmin::class, DashboardListener::class, TemplateFormListener::class, WysiwygVariablesListener::class, PageLinkSelectorProvider::class, SocialNetworkAdmin::class, PageSortListener::class, PageHasChildrenListener::class, PageBranchDeleteListener::class);
     }
     if ($withAdmin && $withGraphicItems)
     {

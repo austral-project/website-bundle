@@ -31,6 +31,7 @@ use Austral\SecurityBundle\Entity\Interfaces\RoleInterface;
 use Austral\SecurityBundle\Entity\Interfaces\UserInterface;
 use Austral\SeoBundle\AustralSeoBundle;
 use Austral\ToolsBundle\AustralToolsBundle;
+use Austral\TrashBundle\AustralTrashBundle;
 use Austral\WebsiteBundle\AustralWebsiteBundle;
 use Austral\WebsiteBundle\Config\ConfigVariable;
 use Austral\WebsiteBundle\Configuration\WebsiteConfiguration;
@@ -58,6 +59,7 @@ use Austral\WebsiteBundle\Tests\Fixtures\Entity\SocialNetworkTranslate;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\UrlParameter;
 use Austral\WebsiteBundle\Tests\Fixtures\Handler\ShopHandler;
 use Austral\WebsiteBundle\Tests\Fixtures\Handler\TestWebsiteHandler;
+use Austral\WebsiteBundle\Tests\Fixtures\Trash\TrashItem;
 use Composer\InstalledVersions;
 use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -133,8 +135,9 @@ final class WebsiteKernel extends Kernel
    * @param array<string, mixed> $adminModules Configuration of the modules of admin-bundle (austral_admin.modules)
    *                                           merged with the ones of the bundles, e.g. an action disabled
    * @param bool                 $withCache    cache of cache-bundle and of the content blocks enabled
+   * @param bool                 $withTrash    trash-bundle enabled (the pages and the social networks have a trash)
    */
-  public function __construct(string $environment, bool $debug, private readonly bool $withAdmin = false, private readonly array $adminModules = [], private readonly bool $withCache = false)
+  public function __construct(string $environment, bool $debug, private readonly bool $withAdmin = false, private readonly array $adminModules = [], private readonly bool $withCache = false, private readonly bool $withTrash = false)
   {
     parent::__construct($environment, $debug);
   }
@@ -167,6 +170,10 @@ final class WebsiteKernel extends Kernel
       yield new AustralAdminBundle();
       yield new AustralContentBlockBundle();
     }
+    if ($this->withTrash)
+    {
+      yield new AustralTrashBundle();
+    }
     yield new AustralWebsiteBundle();
   }
 
@@ -184,7 +191,7 @@ final class WebsiteKernel extends Kernel
   public function getCacheDir(): string
   {
     // A configuration of the modules has its own container (and database)
-    return sys_get_temp_dir().'/austral-website-tests/cache'.($this->withAdmin ? '-admin' : '').($this->withCache ? '-cached' : '').([] !== $this->adminModules ? '-'.md5(serialize($this->adminModules)) : '');
+    return sys_get_temp_dir().'/austral-website-tests/cache'.($this->withAdmin ? '-admin' : '').($this->withCache ? '-cached' : '').($this->withTrash ? '-trash' : '').([] !== $this->adminModules ? '-'.md5(serialize($this->adminModules)) : '');
   }
 
   /**
@@ -306,6 +313,11 @@ final class WebsiteKernel extends Kernel
         $mappings['Admin'] = ['type' => 'attribute', 'dir' => __DIR__.'/Admin/Entity', 'prefix' => 'Austral\WebsiteBundle\Tests\Fixtures\Admin\Entity', 'is_bundle' => false];
         $mappings['ContentBlock'] = ['type' => 'attribute', 'dir' => __DIR__.'/ContentBlock', 'prefix' => 'Austral\WebsiteBundle\Tests\Fixtures\ContentBlock', 'is_bundle' => false];
         $resolveTargetEntities = [UserInterface::class => User::class, RoleInterface::class => Role::class, GroupInterface::class => Group::class];
+      }
+      if ($this->withTrash)
+      {
+        $mappings['Trash'] = ['type' => 'attribute', 'dir' => __DIR__.'/Trash', 'prefix' => 'Austral\WebsiteBundle\Tests\Fixtures\Trash', 'is_bundle' => false];
+        $container->loadFromExtension('austral_trash', ['entities' => ['item' => TrashItem::class]]);
       }
       $container->loadFromExtension('doctrine', [
         'dbal' => ['driver' => 'pdo_sqlite', 'path' => $this->getDatabasePath()],

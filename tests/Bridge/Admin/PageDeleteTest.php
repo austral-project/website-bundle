@@ -14,8 +14,8 @@ declare(strict_types=1);
 namespace Austral\WebsiteBundle\Tests\Bridge\Admin;
 
 use Austral\SecurityBundle\Entity\Interfaces\UserInterface;
+use Austral\WebsiteBundle\Bridge\Admin\Listener\PageBranchDeleteListener;
 use Austral\WebsiteBundle\Bridge\Admin\Listener\PageHasChildrenListener;
-use Austral\WebsiteBundle\Bridge\Admin\PageAdmin;
 use Austral\WebsiteBundle\Tests\Fixtures\Admin\Entity\User;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\Page;
 use Austral\WebsiteBundle\Tests\Fixtures\Entity\UrlParameter;
@@ -29,7 +29,7 @@ use Symfony\Component\HttpKernel\KernelInterface;
  * The deletion of the pages in the admin, with the foreign keys of the database: a page that has sub-pages is refused
  * with a message, and the action "delete all" (option "truncate" of the module) deletes every page.
  */
-#[CoversClass(PageAdmin::class)]
+#[CoversClass(PageBranchDeleteListener::class)]
 #[CoversClass(PageHasChildrenListener::class)]
 final class PageDeleteTest extends WebsiteWebTestCase
 {
@@ -84,12 +84,26 @@ final class PageDeleteTest extends WebsiteWebTestCase
   {
     $this->login();
     $homepage = $this->page('Home', 'homepage', ['isHomepage' => true]);
+    $services = $this->page('Services', 'services', ['parent' => $homepage]);
+    $this->page('Design', 'design', ['parent' => $services]);
+
+    $this->post('/'.$services->getId().'/delete', ['HTTP_X-Requested-With' => 'XMLHttpRequest']);
+
+    self::assertResponseStatusCodeSame(409);
+    self::assertSame(['status' => 'refused', 'message' => 'The page "Services" has sub-pages. Move or delete its sub-pages first.'], json_decode((string) $this->client->getResponse()->getContent(), true));
+    self::assertSame([3, 3], $this->counts());
+  }
+
+  public function testTheHomepageWithSubPagesIsRefusedByTheAdmin(): void
+  {
+    $this->login();
+    $homepage = $this->page('Home', 'homepage', ['isHomepage' => true]);
     $this->page('Services', 'services', ['parent' => $homepage]);
 
     $this->post('/'.$homepage->getId().'/delete', ['HTTP_X-Requested-With' => 'XMLHttpRequest']);
 
     self::assertResponseStatusCodeSame(409);
-    self::assertSame(['status' => 'refused', 'message' => 'The page "Home" has sub-pages. Move or delete its sub-pages first.'], json_decode((string) $this->client->getResponse()->getContent(), true));
+    self::assertSame(['status' => 'refused', 'id' => $homepage->getId(), 'message' => 'The page "Home" has sub-pages. Move or delete its sub-pages first.'], json_decode((string) $this->client->getResponse()->getContent(), true));
     self::assertSame([2, 2], $this->counts());
   }
 

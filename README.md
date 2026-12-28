@@ -66,6 +66,7 @@ bundle are mapped superclasses): `Page` (table `austral_website_page`), `PageTra
 namespace App\Entity\Austral\WebsiteBundle;
 
 use Austral\ContentBlockBundle\Attribute\ContentBlockTarget;
+use Austral\Contracts\Trash\TrashableInterface;
 use Austral\WebsiteBundle\Entity\Page as BasePage;
 use Austral\WebsiteBundle\Repository\PageRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -74,7 +75,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: PageRepository::class)]
 #[ORM\HasLifecycleCallbacks]
 #[ContentBlockTarget(label: 'pages.names.pagesManage.singular', object: true, link: true, orderBy: 'position')]
-class Page extends BasePage
+class Page extends BasePage implements TrashableInterface
 {
   public function getTranslateClassname(): string
   {
@@ -82,6 +83,9 @@ class Page extends BasePage
   }
 }
 ```
+
+`TrashableInterface` (on `Page` and `SocialNetwork`, optional) sends their deletions in the admin to the trash when
+trash-bundle is installed; without it, it changes nothing.
 
 Other classes are set with the parameters `austral.entity.page.class`, `austral.entity.page_translate.class`,
 `austral.entity.config.class`, `austral.entity.config_translate.class`,
@@ -757,6 +761,11 @@ A page that has sub-pages is not deleted: move or delete its sub-pages first. No
 To delete a branch, give all its pages to `PageEntityManager::deletes()`, in any order. The action "delete all" of the
 admin (`austral_admin: { modules: { page: { truncate: true } } }`) deletes the sub-pages with their page.
 
+With trash-bundle and a `Page` that implements `TrashableInterface`, nothing is deleted from the database in the admin: a
+page goes to the trash with all its sub-pages, their URLs are unpublished, and they are restored together. "Delete all"
+puts every page in the trash. Only the homepage of a site that has sub-pages is still refused, except by "delete all":
+its branch is the whole site.
+
 ### Pages without site (domain-bundle)
 
 In the page "Unattached elements" of domain-bundle (pages of a deleted domain, and pages without domain on a site with
@@ -860,3 +869,5 @@ MIT, see [LICENSE](LICENSE).
 ## Credits
 
 Created by [Matthieu Beurel](https://www.mbeurel.com). Sponsored by [Yipikai Studio](https://yipikai.studio).
+
+Austral V4 is designed and maintained by Matthieu Beurel. Parts of the code, tests and documentation were written with the assistance of Claude (Anthropic); every change is reviewed by the maintainer.

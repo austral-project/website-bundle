@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\WebsiteBundle\Tests\Fixtures\Entity;
 
+use Austral\Contracts\Trash\TrashableInterface;
 use Austral\WebsiteBundle\Entity\SocialNetwork as BaseSocialNetwork;
 use Austral\WebsiteBundle\Repository\SocialNetworkRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -25,7 +26,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'austral_social_network')]
 #[ORM\Entity(repositoryClass: SocialNetworkRepository::class)]
 #[ORM\HasLifecycleCallbacks]
-class SocialNetwork extends BaseSocialNetwork
+class SocialNetwork extends BaseSocialNetwork implements TrashableInterface
 {
   /**
    * {@inheritDoc}

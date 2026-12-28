@@ -77,6 +77,15 @@ services:
     tags:
       - { name: kernel.event_listener, event: kernel.exception, method: onException }
 
+  ##### Sub-pages of a page deleted: the homepage is refused before the deletion is replaced (trash-bundle, priority -10),
+  ##### the sub-pages are deleted by "delete all" after, only when it is not
+  Austral\WebsiteBundle\Bridge\Admin\Listener\PageBranchDeleteListener:
+    arguments:
+      $pageEntityManager: '@Austral\WebsiteBundle\EntityManager\PageEntityManager'
+    tags:
+      - { name: kernel.event_listener, event: austral.admin.object.delete, method: refuseHomepage }
+      - { name: kernel.event_listener, event: austral.admin.object.delete, method: deleteChildren, priority: -20 }
+
   ##### Pages in the selector of the internal links of content-block-bundle (one group by site, as a tree), before the
   ##### flat list of the target "Page" (TargetLinkSelectorProvider, priority 0)
   Austral\WebsiteBundle\Bridge\Admin\PageLinkSelectorProvider:

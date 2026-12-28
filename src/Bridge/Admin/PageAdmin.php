@@ -18,12 +18,10 @@ use Austral\AdminBundle\Event\AdminEvents;
 use Austral\AdminBundle\Event\FilterAdminEvent;
 use Austral\AdminBundle\Event\FormAdminEvent;
 use Austral\AdminBundle\Event\ListAdminEvent;
-use Austral\AdminBundle\Event\ObjectAdminEvent;
 use Austral\AdminBundle\Event\QueryAdminEvent;
 use Austral\AdminBundle\Module\Module;
 use Austral\AdminBundle\Module\ModuleAction;
 use Austral\AdminBundle\Page\ListConfigurator;
-use Austral\AdminBundle\Routing\AdminRouteLoader;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\DomainBundle\Bridge\Admin\DomainVariantProvider;
@@ -126,7 +124,6 @@ class PageAdmin extends Admin
   {
     return [
       AdminEvents::FORM_SAVE_BEFORE => 'formSaveBefore',
-      AdminEvents::DELETE_BEFORE => 'deleteBefore',
     ];
   }
 
@@ -351,44 +348,6 @@ class PageAdmin extends Admin
     if ((null === $parent || $parent->getId() === $page->getId()) && DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS !== $domainId)
     {
       $page->setParent($this->defaultParent($domainId, $page));
-    }
-  }
-
-  /**
-   * deleteBefore
-   * The action "delete all" reads the pages in any order and by batches: the sub-pages of a page are deleted with it,
-   * the deepest ones first.
-   *
-   * @param ObjectAdminEvent $event
-   *
-   * @return void
-   */
-  protected function deleteBefore(ObjectAdminEvent $event): void
-  {
-    $page = $event->getObject();
-    if ($page instanceof PageInterface && ModuleAction::TRUNCATE === $event->getRequest()->attributes->get(AdminRouteLoader::ATTRIBUTE_ACTION))
-    {
-      $this->deleteChildren($page);
-    }
-  }
-
-  /**
-   * deleteChildren
-   *
-   * @param PageInterface $page
-   *
-   * @return void
-   */
-  private function deleteChildren(PageInterface $page): void
-  {
-    foreach ($this->pageEntityManager->selectRemainingChildrenIds($page) as $childId)
-    {
-      $child = $this->pageEntityManager->retrieveById($childId);
-      if ($child instanceof PageInterface)
-      {
-        $this->deleteChildren($child);
-        $this->pageEntityManager->delete($child, false);
-      }
     }
   }
 

@@ -73,6 +73,7 @@
     "austral/form-bundle": "^4.0",
     "austral/graphic-items-bundle": "^4.0",
     "austral/list-bundle": "^4.0",
+    "austral/trash-bundle": "^4.0",
     "friendsofphp/php-cs-fixer": "^3.64",
     "phpstan/phpstan": "^2.0",
     "phpstan/phpstan-symfony": "^2.0",
@@ -88,7 +89,8 @@
   "suggest": {
     "austral/admin-bundle": "The modules of the pages, of the variables and of the social networks, the button \"Create a page\" of the dashboard, the choice of the template of the pages (src/Bridge/Admin)",
     "austral/form-bundle": "The variables of the website in the wysiwyg editors of the admin (src/Bridge/Admin)",
-    "austral/graphic-items-bundle": "The picto of the library of graphic-items-bundle of the social networks in their admin (src/Bridge/GraphicItems)"
+    "austral/graphic-items-bundle": "The picto of the library of graphic-items-bundle of the social networks in their admin (src/Bridge/GraphicItems)",
+    "austral/trash-bundle": "A trash for the pages, with their sub-pages, and the social networks"
   },
   "autoload": {
     "psr-4": {

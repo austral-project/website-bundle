@@ -98,6 +98,10 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
   `Bridge\Admin\SocialNetworkAdmin`: the key is reserved to the root users (shown to every user in 3.1); the picto of
   graphic-items-bundle only when it is installed (`Bridge\GraphicItems\GraphicItemPicto`; graphic-items-bundle is
   suggested).
+- Pages and social networks in the trash of trash-bundle (suggested) when they implement `TrashableInterface`, as in the
+  recipe: a page goes to the trash and is restored with its sub-pages. `Bridge\Admin\Listener\PageBranchDeleteListener`:
+  "delete all" deletes the sub-pages itself only when the deletion is not replaced (they were deleted permanently, or the
+  action failed, with trash-bundle), and the homepage of a site that has sub-pages is refused in the admin
 - Tests of the bundle.
 
 ### Changed
