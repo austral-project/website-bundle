@@ -107,6 +107,7 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- Navigation of the admin: the position of the module configuration is 220 (500 before), with the settings of the site
 - **BREAKING** A page that has sub-pages is not deleted: `Exception\PageHasChildrenException`, thrown by `PageEntityManager::delete()` before any change and by the `flush()` of a page removed from Doctrine (`Listener\PageDeleteListener`); the admin shows a translated message and goes back to the list (`Bridge\Admin\Listener\PageHasChildrenListener`, 409 in JSON for an asynchronous request). `PageEntityManager::deletes()` deletes a whole branch, its pages given in any order
 - **BREAKING** One homepage by site: the form of a page refuses a second one, and the copy of a homepage is a page under the homepage of its domain
 - **BREAKING** The requirement of the route `austral_website_page` is `(?!_).+`: only a path that starts with `_` is refused, no longer every path with a `_` (an old address `/old_page` can be redirected, and shows the error page of the website)
