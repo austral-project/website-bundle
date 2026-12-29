@@ -650,6 +650,9 @@ The keys and the routes of the modules are kept, so are the roles (`ROLE_PAGES_M
 templates of 3.1 (`@AustralWebsite/Admin/...`, `@AustralWebsite/Front/...`) are removed; an override in
 `templates/bundles/AustralWebsiteBundle/` of these templates is no longer used, without error.
 
+The title of the value of a variable is the translation `fieldset.config_value` of the domain `austral` (was
+`fieldset.content`): rename it if the application changes this text. `fieldset.content` is now only the one of email-bundle.
+
 ### Homepage, sub-pages and keys
 
 - A page that has sub-pages is no longer deleted: `PageEntityManager::delete()` and the `flush()` throw a

@@ -171,6 +171,7 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 - Admin: a homepage that is no longer one does not become its own parent
 - Copy of a variable and "Create the translation": the values by domain are copied, with their own images and files (`Listener\ConfigDuplicateListener`)
 - Admin: text of the field `type` of a variable, help of the internal link
+- **BREAKING** Admin: the title of the value of a variable is the translation `fieldset.config_value` (was `fieldset.content`): it replaced the title "Content" of the form of an email (email-bundle)
 - The closure given to `PageRepository::retrieveByKeyname()` and `ConfigRepository::retrieveByKeyname()` is called
   directly, as in entity-bundle: a `static` closure is no longer ignored, and `$this` is the object that writes it.
 - No query and no change of an entity when an object is read: the `postLoad` that looked for the parent page of every

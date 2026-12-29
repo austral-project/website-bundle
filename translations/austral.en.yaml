@@ -30,7 +30,7 @@ fieldset:
   listPresentation:                             Presentation in the lists
   heroBanner:                                   Hero banner
   contentBlock:                                 Content
-  content:                                      Value
+  config_value:                                 Value
   content_by_domain:                            "Value: %domainName%"
 
 fields:

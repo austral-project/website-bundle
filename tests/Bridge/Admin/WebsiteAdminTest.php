@@ -377,6 +377,7 @@ final class WebsiteAdminTest extends WebsiteWebTestCase
 
     self::assertResponseIsSuccessful();
     self::assertStringNotContainsString('fields.type.entitled', $this->text());
+    self::assertStringNotContainsString('fieldset.config_value', $this->text());
   }
 
   /**

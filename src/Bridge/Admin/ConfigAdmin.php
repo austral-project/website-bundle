@@ -194,7 +194,7 @@ class ConfigAdmin extends Admin
         ],
       ]));
 
-    $mapper->addFieldset('content', 'fieldset.content')
+    $mapper->addFieldset('content', 'fieldset.config_value')
       ->setAttr(['class' => 'fieldset-by-choice fieldset-values-for-all-domains'])
       ->add(TextField::create('functionName', ['row_attr' => $this->viewOf('function-name')]))
       ->add(TemplateField::create('functionNameKey', self::TEMPLATE_FUNCTION_NAME, ['row_attr' => $this->viewOf('function-name')], [
