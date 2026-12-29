@@ -62,12 +62,12 @@ class ConfigVariable implements ResetInterface
   public const string LINK_KEY_ROUTE = 'ROUTE';
 
   /**
-   * @var array<string, array{key: string, label: string, type: string, value: string|bool|null, object: object|null}>|null
+   * @var array<string, array{key: string, label: string, type: string, value: string|bool|null, object: object|null, exposed: bool}>|null
    */
   private ?array $variables = null;
 
   /**
-   * @var array<string, array{key: string, label: string, type: string, value: string|bool|null, object: object|null}>
+   * @var array<string, array{key: string, label: string, type: string, value: string|bool|null, object: object|null, exposed: bool}>
    */
   private array $added = [];
 
@@ -102,10 +102,11 @@ class ConfigVariable implements ResetInterface
 
   /**
    * getAllVariables
-   * The variables of the request by key: key, label, type of the value (ConfigType::VALUE_*), value and object
-   * holding the value (Config or ConfigValueByDomain, null for an added variable).
+   * The variables of the request by key: key, label, type of the value (ConfigType::VALUE_*), value, object
+   * holding the value (Config or ConfigValueByDomain, null for an added variable) and exposed: whether the value can
+   * be given outside the pages (ConfigInterface::getIsExposed(), the name of the domain always).
    *
-   * @return array<string, array{key: string, label: string, type: string, value: string|bool|null, object: object|null}>
+   * @return array<string, array{key: string, label: string, type: string, value: string|bool|null, object: object|null, exposed: bool}>
    *
    * @throws \Exception
    */
@@ -151,12 +152,13 @@ class ConfigVariable implements ResetInterface
    *
    * @param string $key
    * @param string $value
+   * @param bool   $exposed Whether the value can be given outside the pages (the API of api-bundle)
    *
    * @return void
    */
-  public function addTextVariable(string $key, string $value): void
+  public function addTextVariable(string $key, string $value, bool $exposed = false): void
   {
-    $variable = $this->variable($key, $key, ConfigType::VALUE_TEXT, $this->escape($value), null);
+    $variable = $this->variable($key, $key, ConfigType::VALUE_TEXT, $this->escape($value), null, $exposed);
     if (null === $this->variables)
     {
       $this->added[$key] = $variable;
@@ -228,7 +230,7 @@ class ConfigVariable implements ResetInterface
    * The variables of the current domain and language: the name of the domain, the added variables, then the
    * variables of the Config entities (one query).
    *
-   * @return array<string, array{key: string, label: string, type: string, value: string|bool|null, object: object|null}>
+   * @return array<string, array{key: string, label: string, type: string, value: string|bool|null, object: object|null, exposed: bool}>
    *
    * @throws \Exception
    */
@@ -244,7 +246,7 @@ class ConfigVariable implements ResetInterface
     $variables = [];
     if (null !== $domain)
     {
-      $variables[self::VARIABLE_DOMAIN_NAME] = $this->variable(self::VARIABLE_DOMAIN_NAME, self::VARIABLE_DOMAIN_NAME, ConfigType::VALUE_TEXT, $this->escape($domain->getIsVirtual() ? $this->urlContextProvider->getHost($context) : $domain->getName()), null);
+      $variables[self::VARIABLE_DOMAIN_NAME] = $this->variable(self::VARIABLE_DOMAIN_NAME, self::VARIABLE_DOMAIN_NAME, ConfigType::VALUE_TEXT, $this->escape($domain->getIsVirtual() ? $this->urlContextProvider->getHost($context) : $domain->getName()), null, true);
     }
     $variables = array_merge($variables, $this->added);
     $this->added = [];
@@ -286,6 +288,7 @@ class ConfigVariable implements ResetInterface
           $definition['type'],
           $this->value($definition['type'], $config, $fromSite ? $siteValues : $values, $holder),
           $holder ?? $config,
+          $config->getIsExposed(),
         );
       }
     }
@@ -446,11 +449,12 @@ class ConfigVariable implements ResetInterface
    * @param string           $type
    * @param string|bool|null $value
    * @param object|null      $object
+   * @param bool             $exposed
    *
-   * @return array{key: string, label: string, type: string, value: string|bool|null, object: object|null}
+   * @return array{key: string, label: string, type: string, value: string|bool|null, object: object|null, exposed: bool}
    */
-  private function variable(string $key, string $label, string $type, string|bool|null $value, ?object $object): array
+  private function variable(string $key, string $label, string $type, string|bool|null $value, ?object $object, bool $exposed): array
   {
-    return ['key' => $key, 'label' => $label, 'type' => $type, 'value' => $value, 'object' => $object];
+    return ['key' => $key, 'label' => $label, 'type' => $type, 'value' => $value, 'object' => $object, 'exposed' => $exposed];
   }
 }

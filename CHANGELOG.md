@@ -12,6 +12,7 @@ pages are served by seo-bundle. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- `ConfigInterface::getIsExposed()` / `setIsExposed()` (column `is_exposed`, false by default) and the key `exposed` of `ConfigVariable::getAllVariables()`: whether the value of a variable can be given outside the pages, read by the API of api-bundle, which adds the field to the form. `ConfigVariable::addTextVariable()` has a third argument `$exposed` (false by default); the name of the domain is always exposed. Needs a migration
 - `PageAdmin::configureQuickFormMapper()`: the name and the H1 of the page in the quick edit opened from the website (component `<twig:Austral:QuickEdit/>` of admin-bundle)
 - `PageRepository::selectChildrenIds()`, `PageEntityManager::selectRemainingChildrenIds()`, `ConfigRepository::selectKeynamesLike()` and the constants `PageInterface::KEYNAME_MAX_LENGTH` and `ConfigInterface::KEYNAME_MAX_LENGTH`
 - `Config\ConfigKeynames`: the key of a variable is unique; the form of a variable refuses the key of another one (the key saved, typed or made from the name), and the copy of a variable gets a free key (`<key>-2`, `<key>-3`...)

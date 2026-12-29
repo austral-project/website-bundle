@@ -595,6 +595,9 @@ without `%` costs no query.
   translation of the current language.
 - **Key.** It is unique, whatever the domain: the form refuses the key of another variable, and the copy of a variable
   gets a free key (`<key>-2`, `<key>-3`..., `Config\ConfigKeynames`). The database has no unique constraint.
+- **Outside the pages.** `isExposed` (false by default) tells whether the value can be given outside the pages of the
+  site. With api-bundle, the form has the field "Visible in the API", and the API gives only these variables. The copy of a variable is
+  not exposed.
 - **Copy.** The copy of a variable, and its translation created in another language in the admin, get the values by
   domain of their source, with their own images and files (`Listener\ConfigDuplicateListener`).
 - **Internal link.** `<class or key of the object>:<id>` (`::` and `_` are read as separators too) is resolved by

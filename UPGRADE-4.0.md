@@ -675,6 +675,8 @@ drops or renames one of their columns comes from another bundle: check it before
   domain-bundle (module `domain/unattached`): a page goes with its sub-pages, and a key already used in the site is
   renamed `<key>-2`, `<key>-3`... (see the README, "Pages without site"). Check that the diff does not rename this
   column (a domain-bundle 4 without the fix of the column name maps `domainId`).
+- **Variables outside the pages.** The new column `is_exposed` of the variables (false by default) tells whether the API of
+  api-bundle gives the value: check "Visible in the API" in the form of the variables the front-end needs.
 - **Tracking.** See [Tracking](#tracking).
 - **Social columns.** See [Social columns](#social-columns).
 - **Social networks.** The tables `austral_social_network` and `austral_social_network_translate` of

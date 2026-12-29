@@ -350,6 +350,25 @@ final class ConfigVariableTest extends TestCase
   }
 
   /**
+   * A variable is exposed outside the pages (the API of api-bundle) only when it says so; the name of the domain always.
+   */
+  public function testTheVariablesExposed(): void
+  {
+    $phone = $this->config('phone', ConfigType::Text);
+    $phone->setIsExposed(true);
+    $key = $this->config('service.key', ConfigType::Text);
+    $configVariable = $this->configVariable([$phone, $key]);
+    $configVariable->addTextVariable('added', 'Value');
+    $configVariable->addTextVariable('added.exposed', 'Value', true);
+
+    self::assertFalse($key->getIsExposed(), 'Not exposed by default.');
+    self::assertSame(
+      ['added' => false, 'added.exposed' => true, 'phone' => true, 'service.key' => false],
+      array_map(static fn (array $variable): bool => $variable['exposed'], array_intersect_key($configVariable->getAllVariables(), ['phone' => 1, 'service.key' => 1, 'added' => 1, 'added.exposed' => 1])),
+    );
+  }
+
+  /**
    * A variable used in the value of another one is replaced in it once.
    */
   public function testAVariableInTheValueOfAnother(): void

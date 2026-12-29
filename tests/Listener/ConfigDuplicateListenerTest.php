@@ -39,6 +39,8 @@ final class ConfigDuplicateListenerTest extends WebsiteWebTestCase
     $copy = $this->read($copy->getId());
     $source = $this->read($source->getId());
     self::assertSame('phone-2', $copy->getKeyname());
+    self::assertTrue($source->getIsExposed());
+    self::assertFalse($copy->getIsExposed(), 'The value of the copy is exposed explicitly only.');
     self::assertSame('phone', $source->getKeyname());
     $this->assertValuesCopied($this->translation($source, 'en'), $this->translation($copy, 'en'));
   }
@@ -99,7 +101,7 @@ final class ConfigDuplicateListenerTest extends WebsiteWebTestCase
   {
     $config = new Config();
     $config->setCurrentLanguage('en');
-    $config->setName('Phone')->setKeyname('phone')->setWithDomain(true);
+    $config->setName('Phone')->setKeyname('phone')->setWithDomain(true)->setIsExposed(true);
     $translate = $config->createNewTranslateByLanguage();
     self::assertInstanceOf(ConfigTranslate::class, $translate);
     foreach (['france' => '01', 'spain' => '02'] as $domainId => $text)

@@ -100,6 +100,24 @@ interface ConfigInterface extends EntityInterface
   public function setWithDomain(bool $withDomain): static;
 
   /**
+   * getIsExposed
+   * Whether the value of the variable can be given outside the pages of the site, e.g. by the API of api-bundle. False
+   * by default: a variable can hold a value that no page shows.
+   *
+   * @return bool
+   */
+  public function getIsExposed(): bool;
+
+  /**
+   * setIsExposed
+   *
+   * @param bool $isExposed
+   *
+   * @return $this
+   */
+  public function setIsExposed(bool $isExposed): static;
+
+  /**
    * getFunctionName
    * Name of the function of a variable of type function-name (ConfigVariableFunctionEvent).
    *

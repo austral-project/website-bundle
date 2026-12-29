@@ -109,6 +109,12 @@ abstract class Config extends Entity implements ConfigInterface, TranslateMaster
   protected ?string $functionName = null;
 
   /**
+   * @var bool
+   */
+  #[ORM\Column(name: 'is_exposed', type: 'boolean', nullable: false, options: ['default' => false])]
+  protected bool $isExposed = false;
+
+  /**
    * Config constructor
    */
   public function __construct()
@@ -220,6 +226,24 @@ abstract class Config extends Entity implements ConfigInterface, TranslateMaster
   public function setWithDomain(bool $withDomain): static
   {
     $this->withDomain = $withDomain;
+
+    return $this;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getIsExposed(): bool
+  {
+    return $this->isExposed;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function setIsExposed(bool $isExposed): static
+  {
+    $this->isExposed = $isExposed;
 
     return $this;
   }

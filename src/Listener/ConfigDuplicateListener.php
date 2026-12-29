@@ -24,7 +24,8 @@ use Doctrine\Common\Collections\ArrayCollection;
  * Austral Config Duplicate Listener.
  *
  * Listener of austral.entity_manager.duplicate:
- * - the copy of a variable gets a free key: "<key>-2", "<key>-3"... (ConfigKeynames);
+ * - the copy of a variable gets a free key: "<key>-2", "<key>-3"... (ConfigKeynames), and is not exposed: its value
+ *   will be another one, to expose explicitly;
  * - the copy of the translation of a variable (a variable copied, or a translation created in the admin) gets a copy of
  *   its values by domain. They are duplicated by the same entity manager, with their own event: their images and files
  *   are copied by entity-file-bundle. They are saved with the translation.
@@ -55,6 +56,7 @@ final class ConfigDuplicateListener
     $source = $event->getSourceObject();
     if ($copy instanceof ConfigInterface && $source instanceof ConfigInterface)
     {
+      $copy->setIsExposed(false);
       $keyname = $source->getKeyname();
       if (null !== $keyname && '' !== $keyname)
       {
