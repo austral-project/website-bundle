@@ -175,6 +175,7 @@ class PageAdmin extends Admin
 
     $mapper = $event->getMapper()
       ->setLayout(ListMapper::LAYOUT_LIST)
+      ->setOptions(['row_header' => 'name'])
       // The homepage is a section of its own: its children are the pages of the section "default"
       ->children(static fn (mixed $page): iterable => $page instanceof PageInterface && !$page->getIsHomepage() ? $page->getChildren() : [], self::LIST_MAX_DEPTH)
       // The picto and the handle of the row: the column "sort" is kept by admin-bundle (ListConfigurator), which adds
